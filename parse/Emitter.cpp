@@ -112,7 +112,7 @@ void Emitter::writeBitcode(const char* fileName) noexcept
 
 bool Emitter::verify() noexcept
 {
-	return !verifyModule(*mContext.mModule);
+	return !verifyModule(*mContext.mModule, &llvm::errs());
 }
 
 // This function will take the bitcode emitted by uscc and convert it to assembly
