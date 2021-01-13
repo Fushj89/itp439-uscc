@@ -12,7 +12,7 @@ import sys
 import unittest
 uscc = "../bin/uscc"
 lli = "../../bin/lli"
-gcc = "gcc"
+gcc = "clang"
 
 __unittest = True
 
