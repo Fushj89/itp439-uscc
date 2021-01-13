@@ -198,12 +198,12 @@ public:
 		std::list<ScopeTable*> mChildren;
 		
 		// Points to parent ScopeTable
-		ScopeTable* mParent;
+		ScopeTable* mParent = nullptr;
 	};
 	
 private:
 	// Pointer to the current scope table
-	ScopeTable* mCurrScope;
+	ScopeTable* mCurrScope = nullptr;
 };
 	
 // Used to store/reference constant strings
