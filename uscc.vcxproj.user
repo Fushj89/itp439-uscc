@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <RemoteDebuggerCommand>~/itp439/uscc/bin/uscc</RemoteDebuggerCommand>
+    <RemoteDebuggerCommandArguments>-p test002.usc</RemoteDebuggerCommandArguments>
+    <RemoteDebuggerWorkingDirectory>~/itp439/uscc/tests</RemoteDebuggerWorkingDirectory>
+    <DebuggerFlavor>LinuxDebugger</DebuggerFlavor>
+  </PropertyGroup>
+</Project>

@@ -20,3 +20,4 @@ scan/FlexLexer.cpp
 *.VC.db
 *.s
 *.out
+.vs/

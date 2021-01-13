@@ -1,0 +1,155 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{715294d4-6925-489d-a923-5ab7101fcfa7}</ProjectGuid>
+    <Keyword>Linux</Keyword>
+    <RootNamespace>uscc</RootNamespace>
+    <MinimumVisualStudioVersion>15.0</MinimumVisualStudioVersion>
+    <ApplicationType>Linux</ApplicationType>
+    <ApplicationTypeRevision>1.0</ApplicationTypeRevision>
+    <TargetLinuxPlatform>Generic</TargetLinuxPlatform>
+    <LinuxProjectType>{FC1A4D80-50E9-41DA-9192-61C0DBAA00D2}</LinuxProjectType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <ConfigurationType>Makefile</ConfigurationType>
+    <RemoteRootDir>~/itp439/uscc</RemoteRootDir>
+    <RemoteCopyIncludeDirectories>~/itp439/llvm/include</RemoteCopyIncludeDirectories>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <ConfigurationType>Makefile</ConfigurationType>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings" />
+  <ImportGroup Label="Shared" />
+  <ImportGroup Label="PropertySheets" />
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
+    <RemoteProjectDir>~/itp439/uscc</RemoteProjectDir>
+    <NMakeIncludeSearchPath>~/itp439/llvm/include</NMakeIncludeSearchPath>
+    <RemoteCCompileToolExe>clang++</RemoteCCompileToolExe>
+    <RemoteCppCompileToolExe>clang++</RemoteCppCompileToolExe>
+    <RemoteBuildCommandLine>make</RemoteBuildCommandLine>
+    <RemoteReBuildCommandLine>make clean &amp;&amp; make</RemoteReBuildCommandLine>
+    <RemoteCleanCommandLine>make</RemoteCleanCommandLine>
+    <ProjectPublicIncludePath>~/itp439/llvm/include</ProjectPublicIncludePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="opt\ConstantBranch.cpp" />
+    <ClCompile Include="opt\ConstantOps.cpp" />
+    <ClCompile Include="opt\DeadBlocks.cpp" />
+    <ClCompile Include="opt\LICM.cpp" />
+    <ClCompile Include="opt\Passes.cpp" />
+    <ClCompile Include="opt\RegAlloc.cpp" />
+    <ClCompile Include="opt\SSABuilder.cpp" />
+    <ClCompile Include="parse\ASTEmit.cpp" />
+    <ClCompile Include="parse\ASTExpr.cpp" />
+    <ClCompile Include="parse\ASTNodes.cpp" />
+    <ClCompile Include="parse\ASTPrint.cpp" />
+    <ClCompile Include="parse\ASTStmt.cpp" />
+    <ClCompile Include="parse\Emitter.cpp" />
+    <ClCompile Include="parse\Parse.cpp" />
+    <ClCompile Include="parse\ParseExcept.cpp" />
+    <ClCompile Include="parse\ParseExpr.cpp" />
+    <ClCompile Include="parse\ParseStmt.cpp" />
+    <ClCompile Include="parse\Symbols.cpp" />
+    <ClCompile Include="scan\Tokens.cpp" />
+    <ClCompile Include="uscc\main.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="opt\Passes.h" />
+    <ClInclude Include="opt\SSABuilder.h" />
+    <ClInclude Include="parse\ASTNodes.h" />
+    <ClInclude Include="parse\Emitter.h" />
+    <ClInclude Include="parse\Parse.h" />
+    <ClInclude Include="parse\ParseExcept.h" />
+    <ClInclude Include="parse\Symbols.h" />
+    <ClInclude Include="parse\Types.h" />
+    <ClInclude Include="scan\Tokens.h" />
+    <ClInclude Include="uscc\ezOptionParser.hpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="scan\Tokens.def" />
+    <None Include="scan\usc.l" />
+    <None Include="tests\emit.py" />
+    <None Include="tests\emit01.usc" />
+    <None Include="tests\emit02.usc" />
+    <None Include="tests\emit03.usc" />
+    <None Include="tests\emit04.usc" />
+    <None Include="tests\emit05.usc" />
+    <None Include="tests\emit06.usc" />
+    <None Include="tests\emit07.usc" />
+    <None Include="tests\emit08.usc" />
+    <None Include="tests\emit09.usc" />
+    <None Include="tests\emit10.usc" />
+    <None Include="tests\emit11.usc" />
+    <None Include="tests\emit12.usc" />
+    <None Include="tests\expected.py" />
+    <None Include="tests\live01.usc" />
+    <None Include="tests\opt01.usc" />
+    <None Include="tests\opt02.usc" />
+    <None Include="tests\opt03.usc" />
+    <None Include="tests\opt04.usc" />
+    <None Include="tests\opt05.usc" />
+    <None Include="tests\opt06.usc" />
+    <None Include="tests\opt07.usc" />
+    <None Include="tests\parse01e.usc" />
+    <None Include="tests\parse02e.usc" />
+    <None Include="tests\parse03e.usc" />
+    <None Include="tests\parse04e.usc" />
+    <None Include="tests\parse05e.usc" />
+    <None Include="tests\parse06e.usc" />
+    <None Include="tests\quicksort.usc" />
+    <None Include="tests\semant01.usc" />
+    <None Include="tests\semant01e.usc" />
+    <None Include="tests\semant02.usc" />
+    <None Include="tests\semant02e.usc" />
+    <None Include="tests\semant03e.usc" />
+    <None Include="tests\semant04e.usc" />
+    <None Include="tests\semant05e.usc" />
+    <None Include="tests\semant06e.usc" />
+    <None Include="tests\semant07e.usc" />
+    <None Include="tests\semant08e.usc" />
+    <None Include="tests\semant09e.usc" />
+    <None Include="tests\semant10e.usc" />
+    <None Include="tests\semant11e.usc" />
+    <None Include="tests\semant12e.usc" />
+    <None Include="tests\ssa01.usc" />
+    <None Include="tests\test001.usc" />
+    <None Include="tests\test002.usc" />
+    <None Include="tests\test003.usc" />
+    <None Include="tests\test004.usc" />
+    <None Include="tests\test005.usc" />
+    <None Include="tests\test006.usc" />
+    <None Include="tests\test007.usc" />
+    <None Include="tests\test008.usc" />
+    <None Include="tests\test009.usc" />
+    <None Include="tests\test010.usc" />
+    <None Include="tests\test011.usc" />
+    <None Include="tests\test012.usc" />
+    <None Include="tests\test013.usc" />
+    <None Include="tests\test014.usc" />
+    <None Include="tests\test015.usc" />
+    <None Include="tests\test016.usc" />
+    <None Include="tests\testAsm.py" />
+    <None Include="tests\testEmit.py" />
+    <None Include="tests\testOpt.py" />
+    <None Include="tests\testParse.py" />
+    <None Include="tests\testSemant.py" />
+  </ItemGroup>
+  <ItemDefinitionGroup />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets" />
+</Project>
