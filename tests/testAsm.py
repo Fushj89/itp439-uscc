@@ -8,6 +8,7 @@
 import subprocess
 import os
 import sys
+import platform
 
 import unittest
 uscc = "../bin/uscc"
@@ -36,7 +37,10 @@ class AsmTests(unittest.TestCase):
 		
 		# now aseemble into machine code (via gcc)
 		try:
-			resultStr = subprocess.check_output([gcc, fileName + ".s", "-o", fileName + ".out"], stderr=subprocess.STDOUT)
+			if platform.system() == 'Darwin':
+				resultStr = subprocess.check_output([gcc, '-arch', 'x86_64', fileName + ".s", "-o", fileName + ".out"], stderr=subprocess.STDOUT)
+			else:
+				resultStr = subprocess.check_output([gcc, fileName + ".s", "-o", fileName + ".out"], stderr=subprocess.STDOUT)
 		except subprocess.CalledProcessError as e:
 			self.fail("\n" + e.output)
 

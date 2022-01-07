@@ -16,7 +16,7 @@ int main()
 {
 	int x = 0;
 	
-	while (x < 2000000000)
+	while (x < 200000)
 	{
 		int y = 0;
 		++x;

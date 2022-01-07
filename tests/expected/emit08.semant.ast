@@ -6,7 +6,7 @@ Program:
 ---------WhileStmt
 ------------BinaryCmp <:
 ---------------IdentExpr: x
----------------ConstantExpr: 2000000000
+---------------ConstantExpr: 200000
 ------------CompoundStmt:
 ---------------Decl: int y
 ------------------ConstantExpr: 0
