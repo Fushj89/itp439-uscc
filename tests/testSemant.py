@@ -1,5 +1,6 @@
+# -*- coding: utf-8 -*-
 #---------------------------------------------------------
-# Copyright (c) 2014, Sanjay Madhav
+# Copyright (c) 2014-2022, Sanjay Madhav
 # All rights reserved.
 #
 # This file is distributed under the BSD license.
@@ -10,168 +11,267 @@ import os
 import sys
 
 import unittest
-uscc = "../bin/uscc"
+uscc = "../build/uscc/uscc"
 
 __unittest = True
+
+from unittest.runner import TextTestResult
+
+class MarkdownTestResult(TextTestResult):
+	def __init__(self, *args, **kwargs):
+		super(MarkdownTestResult, self).__init__(*args, **kwargs)
+		self.successes = []
+		self.markdownText = ''
+	
+	def addSuccess(self, test):
+		super(MarkdownTestResult, self).addSuccess(test)
+		self.markdownText += '<tr><td>✅ PASS</td><td>' + self.getTestStr(test) + '</td><td></td></tr>\n'
+
+	def addFailure(self, test, err):
+		super(MarkdownTestResult, self).addFailure(test, err)
+		self.markdownText += '<tr><td>❌ FAIL</td><td>' + self.getTestStr(test) + '</td>\n'
+		self.markdownText += '<td><details closed><summary>Failure Info</summary>\n'
+		errMsg = str(err[1])
+		errMsg = errMsg[errMsg.find('\n') + 1:]
+		errMsg = errMsg.replace('\n\n', '\n')
+		self.markdownText += '<pre>' + errMsg + '</pre>' + '</details></td></tr>\n'
+
+	def addError(self, test, err):
+		super(MarkdownTestResult, self).addError(test, err)
+		self.markdownText += '<tr><td>❌ FAIL</td><td>' + self.getTestStr(test) + '</td>\n'
+		self.markdownText += '<td><details closed><summary>Failure Info</summary>\n'
+		errMsg = str(err[1])
+		errMsg = errMsg[errMsg.find('\n') + 1:]
+		errMsg = errMsg.replace('\n\n', '\n')
+		self.markdownText += '<pre>' + errMsg + '</pre>' + '</details></td></tr>\n'
+	
+	def getTB(self, err):
+		return "".join(traceback.format_tb(err))
+
+	def getMarkdown(self):
+		return self.markdownText
+	
+	def getTestStr(self, test):
+		temp = str(test)
+		splits = temp.split(' ')
+		temp = splits[0]
+		return temp[5:]
 
 class SemantTests(unittest.TestCase):
 	
 	def setUp(self):
+		if 'GITHUB_ACTIONS' in os.environ:
+			self.isGitHubActions = True
+		else:
+			self.isGitHubActions = False
+		self.longMessage = True
 		self.maxDiff = None
+		self.buffer = False
 		if not os.path.isfile(uscc):
-			raise Exception("Can't run without uscc")
+			raise Exception("\n\n::error::Can't run without uscc")
+
+	def internalMultiLineEqual(self, expectedStr, resultStr, failInfo):
+		if self.isGitHubActions:
+			self.assertMultiLineEqual(expectedStr, resultStr, msg='\n' + failInfo)
+		else:
+			self.assertMultiLineEqual(expectedStr, resultStr, msg='\n' + failInfo)
 
 	def checkAST(self, fileName):
 		# read in expected
 		expectFile = open("expected/" + fileName + ".semant.ast", "r")
 		expectedStr = expectFile.read();
 		expectFile.close()
+		shouldFail = False
+		errorMsgs = ''
+
 		try:
-			resultStr = subprocess.check_output([uscc, "-a", "-l", fileName + ".usc"], stderr=subprocess.STDOUT)
-			self.assertMultiLineEqual(expectedStr, resultStr)
+			resultStr = subprocess.check_output([uscc, "-a", "-l", fileName + ".usc"], stderr=subprocess.STDOUT).decode("utf8")
+			self.internalMultiLineEqual(expectedStr, resultStr, fileName + ".usc: AST or symbol table doesn't match")
 		except subprocess.CalledProcessError as e:
-			self.fail("\n" + e.output)
+			errorMsgs = e.output.decode("utf8")
+			shouldFail = True
+		
+		if shouldFail:
+			failInfo = '\n\n'
+			failInfo = failInfo + fileName + '.usc: did not compile, but it should have'
+			failInfo = failInfo + '\n' + errorMsgs
+			self.fail(failInfo)
 	
 	def checkError(self, fileName):
 		# read in expected
 		expectFile = open("expected/" + fileName + ".semant.err", "r")
 		expectedStr = expectFile.read()
 		expectFile.close()
+		outputStr = ''
+		checkOutput = False
+		
 		try:
-			resultStr = subprocess.check_output([uscc, "-a", "-l", fileName + ".usc"], stderr=subprocess.STDOUT)
-			self.assertMultiLineEqual(expectedStr, resultStr)
+			subprocess.check_output([uscc, "-a", "-l", fileName + ".usc"], stderr=subprocess.STDOUT)
 		except subprocess.CalledProcessError as e:
-			outputStr = e.output
+			outputStr = e.output.decode("utf8")
 			outputStr = outputStr.replace('\r\n','\n')
-			self.assertMultiLineEqual(expectedStr, outputStr)
+			checkOutput = True
+		
+		if checkOutput:
+			self.internalMultiLineEqual(expectedStr, outputStr, fileName + ".usc: uscc error messages don't match")
+		else:
+			failInfo = '\n\n'
+			failInfo = failInfo + fileName + '.usc: compiled but should not have'
+			self.fail(failInfo)
 			
-	def test_Sem_001(self):
+	def test_test001(self):
 		self.checkAST("test001")
 	
-	def test_Sem_006(self):
+	def test_test006(self):
 		self.checkAST("test006")
 	
-	def test_Sem_007(self):
+	def test_test007(self):
 		self.checkAST("test007")
 
-	def test_Sem_015(self):
+	def test_test015(self):
 		self.checkAST("test015")
 
-	def test_Sem_016(self):
+	def test_test016(self):
 		self.checkAST("test016")
 
-	def test_Sem_quicksort(self):
+	def test_quicksort(self):
 		self.checkAST("quicksort")
 	
-	def test_Sem_semant01(self):
+	def test_semant01(self):
 		self.checkAST("semant01")
 		
-	def test_Sem_semant02(self):
+	def test_semant02(self):
 		self.checkAST("semant02")
 		
-	def test_Sem_emit01(self):
+	def test_emit01(self):
 		self.checkAST("emit01")
 		
-	def test_Sem_emit02(self):
+	def test_emit02(self):
 		self.checkAST("emit02")
 		
-	def test_Sem_emit03(self):
+	def test_emit03(self):
 		self.checkAST("emit03")
 
-	def test_Sem_emit04(self):
+	def test_emit04(self):
 		self.checkAST("emit04")
 		
-	def test_Sem_emit05(self):
+	def test_emit05(self):
 		self.checkAST("emit05")
 		
-	def test_Sem_emit06(self):
+	def test_emit06(self):
 		self.checkAST("emit06")
 		
-	def test_Sem_emit07(self):
+	def test_emit07(self):
 		self.checkAST("emit07")
 	
-	def test_Sem_emit08(self):
+	def test_emit08(self):
 		self.checkAST("emit08")
 			
-	def test_Sem_emit09(self):
+	def test_emit09(self):
 		self.checkAST("emit09")
 		
-	def test_Sem_emit10(self):
+	def test_emit10(self):
 		self.checkAST("emit10")
 		
-	def test_Sem_emit11(self):
+	def test_emit11(self):
 		self.checkAST("emit11")
 		
-	def test_Sem_emit12(self):
+	def test_emit12(self):
 		self.checkAST("emit12")
 		
-	def test_SemErr_semant01e(self):
+	def test_semant01e(self):
 		self.checkError("semant01e")
 	
-	def test_SemErr_semant02e(self):
+	def test_semant02e(self):
 		self.checkError("semant02e")
 		
-	def test_SemErr_semant03e(self):
+	def test_semant03e(self):
 		self.checkError("semant03e")
 		
-	def test_SemErr_semant04e(self):
+	def test_semant04e(self):
 		self.checkError("semant04e")
 		
-	def test_SemErr_semant05e(self):
+	def test_semant05e(self):
 		self.checkError("semant05e")
 	
-	def test_SemErr_semant06e(self):
+	def test_semant06e(self):
 		self.checkError("semant06e")
 		
-	def test_SemErr_semant07e(self):
+	def test_semant07e(self):
 		self.checkError("semant07e")
 		
-	def test_SemErr_semant08e(self):
+	def test_semant08e(self):
 		self.checkError("semant08e")
 		
-	def test_SemErr_semant09e(self):
+	def test_semant09e(self):
 		self.checkError("semant09e")
 		
-	def test_SemErr_semant10e(self):
+	def test_semant10e(self):
 		self.checkError("semant10e")
 		
-	def test_SemErr_semant11e(self):
+	def test_semant11e(self):
 		self.checkError("semant11e")
 		
-	def test_SemErr_semant12e(self):
+	def test_semant12e(self):
 		self.checkError("semant12e")
 		
-	def test_SemErr_002(self):
+	def test_test002(self):
 		self.checkError("test002")
 		
-	def test_SemErr_003(self):
+	def test_test003(self):
 		self.checkError("test003")
 		
-	def test_SemErr_004(self):
+	def test_test004(self):
 		self.checkError("test004")
 	
-	def test_SemErr_005(self):
+	def test_test005(self):
 		self.checkError("test005")
 	
-	def test_SemErr_008(self):
+	def test_test008(self):
 		self.checkError("test008")
 		
-	def test_SemErr_009(self):
+	def test_test009(self):
 		self.checkError("test009")
 		
-	def test_SemErr_010(self):
+	def test_test010(self):
 		self.checkError("test010")
 		
-	def test_SemErr_011(self):
+	def test_test011(self):
 		self.checkError("test011")
 		
-	def test_SemErr_012(self):
+	def test_test012(self):
 		self.checkError("test012")
 	
-	def test_SemErr_013(self):
+	def test_test013(self):
 		self.checkError("test013")
 	
-	def test_SemErr_014(self):
+	def test_test014(self):
 		self.checkError("test014")
+
 if __name__ == '__main__':
-	unittest.main(verbosity=2)
+	result = unittest.main(exit=False,testRunner=unittest.runner.TextTestRunner(resultclass=MarkdownTestResult,verbosity=2)).result
+	numFailures = len(result.failures) + len(result.errors)
+	
+	if 'GITHUB_ACTIONS' in os.environ:
+		markdownText = '## ' + os.environ['PA_TO_TEST'].upper() + ' Unit Tests\n\n'
+		if numFailures == 0:
+			markdownText += '## 🔥 <span style="color: green">100%</span> of the test cases passed!! 😀\n\n'
+		else:
+			markdownText += '## 🚨🚨 <span style="color: red">' + str(numFailures) + '</span> failed out of '
+			markdownText += str(result.testsRun) + ' for a pass rate of '
+			pct = (result.testsRun - numFailures) / result.testsRun
+			pct *= 100.0
+			pct = round(pct, 2)
+			markdownText += '<span style="color: red">' + str(pct) + '%</span> 😭😭\n\n'
+
+		markdownText += '## Test Breakdown\n\n'
+		markdownText += '<table width="100%">\n'
+		markdownText += '<col width="10%" /> <col width="10%" /> <col width="80%" />'
+		markdownText += '<thead><tr><th>Result</th><th>Test</th><th>Details</th></tr></thead>\n'
+		markdownText += result.getMarkdown()
+		markdownText += '</table>\n'
+		
+		with open(os.environ['GITHUB_STEP_SUMMARY'], 'w') as file:
+			file.write(markdownText)
+	
+	sys.exit(numFailures)

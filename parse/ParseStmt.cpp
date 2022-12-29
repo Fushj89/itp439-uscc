@@ -6,7 +6,7 @@
 //  functions for statement grammar rules.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -52,8 +52,23 @@ shared_ptr<ASTDecl> Parser::parseDecl()
 				throw ParseExceptMsg("Type must be followed by identifier");
 			}
 			
-			
-			ident = mSymbols.createIdentifier(getTokenTxt());
+			// Semantic:
+			// If this identifier already exists in this scope, this declaration
+			// is considered invalid.
+			if (mSymbols.isDeclaredInScope(getTokenTxt()))
+			{
+				std::string errMsg("Invalid redeclaration of identifier '");
+				errMsg += getTokenTxt();
+				errMsg += '\'';
+				reportSemantError(errMsg);
+				
+				// Leave the ident at @@variable, so don't do anything special
+			}
+			else
+			{
+				// New identifier, this is valid.
+				ident = mSymbols.createIdentifier(getTokenTxt());
+			}
 			
 			consumeToken();
 			
@@ -116,6 +131,7 @@ shared_ptr<ASTDecl> Parser::parseDecl()
 			ident->setType(declType);
 			
 			shared_ptr<ASTExpr> assignExpr;
+			int col = mColNumber;
 			
 			// Optionally, this decl may have an assignment
 			if (peekAndConsume(Token::Assign))
@@ -200,7 +216,6 @@ shared_ptr<ASTStmt> Parser::parseStmt()
 		else if ((retVal = parseAssignStmt()))
 			;
 		// PA1: Add additional cases
-		
 		else if (peekIsOneOf({Token::Key_int, Token::Key_char}))
 		{
 			throw ParseExceptMsg("Declarations are only allowed at the beginning of a scope block");

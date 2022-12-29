@@ -7,7 +7,7 @@
 //  and starts the compilation proces.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -26,11 +26,13 @@
 #include "ezOptionParser.hpp"
 #pragma clang diagnostic pop
 #pragma GCC diagnostic pop
+#include <llvm/IR/LLVMContext.h>
 
 using namespace uscc;
 
 int main(int argc, const char * argv[])
 {
+	parse::Emitter::GlobalContext.setOpaquePointers(false);
 	ez::ezOptionParser opt;
 	opt.doublespace = 1;
 	opt.overview = "University Simple C Compiler v0.5";

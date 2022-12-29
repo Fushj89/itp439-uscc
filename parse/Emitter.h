@@ -6,7 +6,7 @@
 //  construction.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -22,6 +22,11 @@
 
 #include "Types.h"
 #include "../opt/SSABuilder.h"
+
+namespace llvm
+{
+	class FunctionType;
+}
 
 namespace uscc
 {
@@ -52,6 +57,9 @@ struct CodeContext
 	
 	// This will be non-null if we need extern printf
 	Identifier* mPrintfIdent;
+
+	// Contains type for printf
+	llvm::FunctionType* mPrintfType;
 	
 	// Points to a constant value of zero
 	llvm::Value* mZero;
@@ -71,6 +79,8 @@ public:
 	void writeBitcode(const char* fileName) noexcept;
 	bool verify() noexcept;
 	bool writeAsm(const char* fileName, unsigned long numColors) noexcept;
+
+	static llvm::LLVMContext GlobalContext;
 private:
 	CodeContext mContext;
 };

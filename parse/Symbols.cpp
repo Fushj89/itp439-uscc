@@ -6,7 +6,7 @@
 //  semantic analysis.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -33,10 +33,10 @@
 
 using namespace uscc::parse;
 
-llvm::Type* Identifier::llvmType(bool treatArrayAsPtr /* = true */) noexcept
+llvm::Type* Identifier::llvmType(bool treatArrayAsPtr) noexcept
 {
 	llvm::Type* type = nullptr;
-	llvm::LLVMContext& context = llvm::getGlobalContext();
+	llvm::LLVMContext& context = Emitter::GlobalContext;
 	switch (mType)
 	{
 		case Type::Char:
@@ -128,7 +128,7 @@ SymbolTable::~SymbolTable() noexcept
 bool SymbolTable::isDeclaredInScope(const char* name) const noexcept
 {
 	// PA2: Implement
-	
+
 	return false;
 }
 
@@ -160,6 +160,13 @@ SymbolTable::ScopeTable* SymbolTable::enterScope()
 	return nullptr;
 }
 
+// Exits the current scope and moves the current scope back to
+// the previous scope table.
+void SymbolTable::exitScope()
+{
+	// PA2: Implement
+}
+
 // Prints the symbol table to the specified stream
 void SymbolTable::print(std::ostream& output) const noexcept
 {
@@ -168,13 +175,6 @@ void SymbolTable::print(std::ostream& output) const noexcept
 	{
 		mCurrScope->print(output);
 	}
-}
-
-// Exits the current scope and moves the current scope back to
-// the previous scope table.
-void SymbolTable::exitScope()
-{
-	// PA2: Implement
 }
 
 SymbolTable::ScopeTable::ScopeTable(ScopeTable* parent) noexcept
@@ -207,7 +207,6 @@ Identifier* SymbolTable::ScopeTable::searchInScope(const char* name) noexcept
 Identifier* SymbolTable::ScopeTable::search(const char* name) noexcept
 {
 	// PA2: Implement
-	
 	return nullptr;
 }
 
@@ -220,6 +219,7 @@ void SymbolTable::ScopeTable::emitIR(CodeContext& ctx)
 		Identifier* ident = sym.second;
 		llvm::IRBuilder<> build(ctx.mBlock);
 
+		llvm::Type* type = ident->llvmType(false);
 		llvm::Value* decl = nullptr;
 		
 		std::string name = ident->getName();
@@ -228,20 +228,19 @@ void SymbolTable::ScopeTable::emitIR(CodeContext& ctx)
 		// in which case we don't allocate it
 		if (ident->isArray() && ident->getArrayCount() != -1)
 		{
-			llvm::Type* type = ident->llvmType(false);
 			// Note we pass in "nullptr" for the array size because that's
 			// handled by the type
 			decl = build.CreateAlloca(type, nullptr, name);
-			llvm::cast<llvm::AllocaInst>(decl)->setAlignment(8);
+			llvm::cast<llvm::AllocaInst>(decl)->setAlignment(llvm::Align(8));
 			
 			// Make a GEP here so we can access it later on without issue
 			std::vector<llvm::Value*> gepIdx;
 			gepIdx.push_back(ctx.mZero);
 			gepIdx.push_back(ctx.mZero);
 			
-			decl = build.CreateInBoundsGEP(decl, gepIdx);
+			decl = build.CreateInBoundsGEP(decl->getType()->getPointerElementType(), decl, gepIdx);
 			
-			// Now write this GEP and save it for this identifier
+			// Now set the "value" of this in the SSA builder to decl
 			ident->writeTo(ctx, decl);
 		}
 		else
@@ -252,7 +251,6 @@ void SymbolTable::ScopeTable::emitIR(CodeContext& ctx)
 			// and save the address.
 			// (Make sure you check for function arguments, which
 			// will already have a value which we needs to be copied)
-			
 		}
 	}
 	
@@ -323,6 +321,7 @@ void SymbolTable::ScopeTable::print(std::ostream& output, int depth) const noexc
 	}
 }
 
+
 StringTable::StringTable() noexcept
 {
 	
@@ -372,7 +371,7 @@ void StringTable::emitIR(CodeContext& ctx) noexcept
 									 llvm::GlobalValue::LinkageTypes::PrivateLinkage,
 									 strVal, ".str");
 		// This can be "unnamed" since the address location is not significant
-		globVal->setUnnamedAddr(true);
+		globVal->setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Local);
 		// Strings are 1-aligned
 		//globVal->setAlignment(1);
 		

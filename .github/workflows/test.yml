@@ -1,0 +1,33 @@
+name: Unit Tests (Manual)
+on: 
+  workflow_dispatch:
+    inputs:
+      pa:
+        description: 'PA to run tests for'     
+        required: true
+        default: 'pa1'
+        type: choice
+        options:
+        - pa1
+        - pa2
+        - pa3
+        - pa4
+        - pa5
+        - pa6
+jobs:
+  runtest:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - run: 'wget -O - https://apt.llvm.org/llvm-snapshot.gpg.key|sudo apt-key add -'
+      - run: sudo add-apt-repository 'deb http://apt.llvm.org/jammy/ llvm-toolchain-jammy-15 main'
+      - run: sudo add-apt-repository 'deb-src http://apt.llvm.org/jammy/ llvm-toolchain-jammy-15 main'
+      - run: sudo apt-get install llvm-15-dev ninja-build libfl-dev
+      - uses: actions/checkout@v3.1.0
+        with:
+          fetch-depth: 2
+      - name: Build and run tests
+        run: bash tests/github.sh -xe
+        env:
+          PA_TO_TEST: ${{ github.event.inputs.pa }}
+          

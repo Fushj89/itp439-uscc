@@ -15,37 +15,34 @@
 //---------------------------------------------------------
 //  Remaining code is:
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
 //  See LICENSE.TXT for details.
 //---------------------------------------------------------
 
-#include "llvm/CodeGen/Passes.h"
-#include "../lib/CodeGen/AllocationOrder.h"
-#include "../lib/CodeGen/LiveDebugVariables.h"
-#include "../lib/CodeGen/RegAllocBase.h"
-#include "../lib/CodeGen/Spiller.h"
-#include "llvm/Analysis/AliasAnalysis.h"
-#include "llvm/CodeGen/CalcSpillWeights.h"
-#include "llvm/CodeGen/LiveIntervalAnalysis.h"
-#include "llvm/CodeGen/LiveRangeEdit.h"
-#include "llvm/CodeGen/LiveRegMatrix.h"
-#include "llvm/CodeGen/LiveStackAnalysis.h"
-#include "llvm/CodeGen/MachineBlockFrequencyInfo.h"
-#include "llvm/CodeGen/MachineFunctionPass.h"
-#include "llvm/CodeGen/MachineInstr.h"
-#include "llvm/CodeGen/MachineLoopInfo.h"
-#include "llvm/CodeGen/MachineRegisterInfo.h"
-#include "llvm/CodeGen/RegAllocRegistry.h"
-#include "llvm/CodeGen/VirtRegMap.h"
-#include "llvm/PassAnalysisSupport.h"
-#undef DEBUG
-#include "llvm/Support/Debug.h"
-#include "llvm/Support/raw_ostream.h"
-#include "llvm/Target/TargetMachine.h"
-#include "llvm/Target/TargetRegisterInfo.h"
+#include <llvm/CodeGen/Passes.h>
+#include <llvm/CodeGen/Spiller.h>
+#include <llvm/Analysis/AliasAnalysis.h>
+#include <llvm/CodeGen/CalcSpillWeights.h>
+#include <llvm/CodeGen/LiveIntervals.h>
+#include <llvm/CodeGen/LiveRangeEdit.h>
+#include <llvm/CodeGen/LiveRegMatrix.h>
+#include <llvm/CodeGen/LiveStacks.h>
+#include <llvm/CodeGen/MachineBlockFrequencyInfo.h>
+#include <llvm/CodeGen/MachineFunctionPass.h>
+#include <llvm/CodeGen/MachineInstr.h>
+#include <llvm/CodeGen/MachineLoopInfo.h>
+#include <llvm/CodeGen/MachineRegisterInfo.h>
+#include <llvm/CodeGen/RegAllocRegistry.h>
+#include <llvm/CodeGen/VirtRegMap.h>
+#include <llvm/Pass.h>
+#include <llvm/InitializePasses.h>
+#include <llvm/Support/Debug.h>
+#include <llvm/Support/raw_ostream.h>
+#include <llvm/Target/TargetMachine.h>
+#include <llvm/CodeGen/TargetRegisterInfo.h>
 #include <cstdlib>
 #include <queue>
 #include <vector>
@@ -53,50 +50,55 @@
 #include <unordered_set>
 #include <iostream>
 #include <algorithm>
+#include "Passes.h"
+#include "AllocationOrder.h"
+#include "LiveDebugVariables.h"
+#include "RegAllocBase.h"
 
 using namespace llvm;
 
 #define DEBUG_TYPE "regalloc"
 
-static FunctionPass* createUSCCRegisterAllocator();
-
 static RegisterRegAlloc usccRegAlloc("uscc", "USCC register allocator",
-									  createUSCCRegisterAllocator);
+									  uscc::opt::createUSCCRegisterAllocator);
 
 size_t NUM_COLORS = 4;
 
 namespace {
 	struct CompSpillWeight {
-		bool operator()(LiveInterval *A, LiveInterval *B) const {
-			return A->weight < B->weight;
+		bool operator()(const LiveInterval *A, const LiveInterval *B) const {
+			return A->weight() < B->weight();
 		}
 	};
 }
 
 namespace {
 	// PA6: Add any global members needed
-	
+
 	/// RAUSCC allocator pass
-	class RAUSCC : public MachineFunctionPass, public RegAllocBase {
+	class RAUSCC : public MachineFunctionPass, public RegAllocBase,
+				   private LiveRangeEdit::Delegate {
 		// context
 		MachineFunction *MF;
 		
-		// PA6: Add any member variables needed
-		
+		// PA6: Add any member variables needed (per function)
+
 		// state
 		std::unique_ptr<Spiller> SpillerInstance;
-		std::priority_queue<LiveInterval*, std::vector<LiveInterval*>,
+		
+		// PA6: Change priority queue sort functor
+		std::priority_queue<const LiveInterval*, std::vector<const LiveInterval*>,
 			CompSpillWeight> Queue;
 			
 		// Scratch space.  Allocated here to avoid repeated malloc calls in
 		// selectOrSplit().
 		BitVector UsableRegs;
 			
-		public:
+	public:
 		RAUSCC();
 			
 		/// Return the pass name.
-		const char* getPassName() const override {
+		StringRef getPassName() const override {
 		  return "Basic Register Allocator";
 		}
 			
@@ -107,20 +109,20 @@ namespace {
 			
 		Spiller &spiller() override { return *SpillerInstance; }
 			
-		void enqueue(LiveInterval *LI) override {
+		void enqueueImpl(const LiveInterval *LI) override {
 		  Queue.push(LI);
 		}
 			
-		LiveInterval *dequeue() override {
+		const LiveInterval *dequeue() override {
 		  if (Queue.empty())
 			  return nullptr;
-		  LiveInterval *LI = Queue.top();
+		  const LiveInterval *LI = Queue.top();
 		  Queue.pop();
 		  return LI;
 		}
 			
-		unsigned selectOrSplit(LiveInterval &VirtReg,
-							 SmallVectorImpl<unsigned> &SplitVRegs) override;
+		MCRegister selectOrSplit(const LiveInterval &VirtReg,
+                                   SmallVectorImpl<Register> &splitLVRs) override;
 			
 		/// Perform register allocation.
 		bool runOnMachineFunction(MachineFunction &mf) override;
@@ -128,11 +130,11 @@ namespace {
 		// Helper for spilling all live virtual registers currently unified under preg
 		// that interfere with the most recently queried lvr.  Return true if spilling
 		// was successful, and append any new spilled/split intervals to splitLVRs.
-		bool spillInterferences(LiveInterval &VirtReg, unsigned PhysReg,
-							  SmallVectorImpl<unsigned> &SplitVRegs);
+		bool spillInterferences(const LiveInterval &VirtReg, MCRegister PhysReg,
+								SmallVectorImpl<Register> &SplitVRegs);
 		
 		void initGraph();
-		void simplifyGraph();
+		void tryColorGraph();
 		static char ID;
 	};
 	
@@ -155,8 +157,8 @@ RAUSCC::RAUSCC(): MachineFunctionPass(ID) {
 
 void RAUSCC::getAnalysisUsage(AnalysisUsage &AU) const {
 	AU.setPreservesCFG();
-	AU.addRequired<AliasAnalysis>();
-	AU.addPreserved<AliasAnalysis>();
+	AU.addRequired<AAResultsWrapperPass>();
+	AU.addPreserved<AAResultsWrapperPass>();
 	AU.addRequired<LiveIntervals>();
 	AU.addPreserved<LiveIntervals>();
 	AU.addPreserved<SlotIndexes>();
@@ -180,50 +182,46 @@ void RAUSCC::getAnalysisUsage(AnalysisUsage &AU) const {
 void RAUSCC::releaseMemory() {
 	SpillerInstance.reset();
 	
-	// PA6: Delete any member data stored for each function
+	// PA6: Delete any member data stored for each function, if needed
 }
 
 
 // Spill or split all live virtual registers currently unified under PhysReg
 // that interfere with VirtReg. The newly spilled or split live intervals are
 // returned by appending them to SplitVRegs.
-bool RAUSCC::spillInterferences(LiveInterval &VirtReg, unsigned PhysReg,
-								 SmallVectorImpl<unsigned> &SplitVRegs) {
+bool RAUSCC::spillInterferences(const LiveInterval &VirtReg, MCRegister PhysReg,
+                          SmallVectorImpl<Register> &SplitVRegs) {
 	// Record each interference and determine if all are spillable before mutating
 	// either the union or live intervals.
-	SmallVector<LiveInterval*, 8> Intfs;
-	
+	SmallVector<const LiveInterval *, 8> Intfs;
+
 	// Collect interferences assigned to any alias of the physical register.
 	for (MCRegUnitIterator Units(PhysReg, TRI); Units.isValid(); ++Units) {
 		LiveIntervalUnion::Query &Q = Matrix->query(VirtReg, *Units);
-		Q.collectInterferingVRegs();
-		if (Q.seenUnspillableVReg())
+		for (const auto *Intf : reverse(Q.interferingVRegs())) {
+		if (!Intf->isSpillable() || Intf->weight() > VirtReg.weight())
 			return false;
-		for (unsigned i = Q.interferingVRegs().size(); i; --i) {
-			LiveInterval *Intf = Q.interferingVRegs()[i - 1];
-			if (!Intf->isSpillable() || Intf->weight > VirtReg.weight)
-				return false;
-			Intfs.push_back(Intf);
+		Intfs.push_back(Intf);
 		}
 	}
-	DEBUG(dbgs() << "spilling " << TRI->getName(PhysReg) <<
-		  " interferences with " << VirtReg << "\n");
+	LLVM_DEBUG(dbgs() << "spilling " << printReg(PhysReg, TRI)
+						<< " interferences with " << VirtReg << "\n");
 	assert(!Intfs.empty() && "expected interference");
-	std::cout << "Spilling "; std::cout.flush(); VirtReg.dump();
+
 	// Spill each interfering vreg allocated to PhysReg or an alias.
 	for (unsigned i = 0, e = Intfs.size(); i != e; ++i) {
-		LiveInterval &Spill = *Intfs[i];
-		
+		const LiveInterval &Spill = *Intfs[i];
+
 		// Skip duplicates.
-		if (!VRM->hasPhys(Spill.reg))
-			continue;
-		
+		if (!VRM->hasPhys(Spill.reg()))
+		continue;
+
 		// Deallocate the interfering vreg by removing it from the union.
 		// A LiveInterval instance may not be in a union during modification!
 		Matrix->unassign(Spill);
-		
+
 		// Spill the extracted interval.
-		LiveRangeEdit LRE(&Spill, SplitVRegs, *MF, *LIS, VRM);
+		LiveRangeEdit LRE(&Spill, SplitVRegs, *MF, *LIS, VRM, this, &DeadRemats);
 		spiller().spill(LRE);
 	}
 	return true;
@@ -241,59 +239,59 @@ bool RAUSCC::spillInterferences(LiveInterval &VirtReg, unsigned PhysReg,
 // |vregs| * |machineregs|. And since the number of interference tests is
 // minimal, there is no value in caching them outside the scope of
 // selectOrSplit().
-unsigned RAUSCC::selectOrSplit(LiveInterval &VirtReg,
-								SmallVectorImpl<unsigned> &SplitVRegs) {
+MCRegister RAUSCC::selectOrSplit(const LiveInterval &VirtReg,
+								SmallVectorImpl<Register> &SplitVRegs) {
 	// Populate a list of physical register spill candidates.
-	SmallVector<unsigned, 8> PhysRegSpillCands;
-	
+	SmallVector<MCRegister, 8> PhysRegSpillCands;
+
 	// Check for an available register in this class.
-	AllocationOrder Order(VirtReg.reg, *VRM, RegClassInfo);
-	while (unsigned PhysReg = Order.next()) {
+	auto Order =
+		AllocationOrder::create(VirtReg.reg(), *VRM, RegClassInfo, Matrix);
+	for (MCRegister PhysReg : Order) {
+		assert(PhysReg.isValid());
 		// Check for interference in PhysReg
 		switch (Matrix->checkInterference(VirtReg, PhysReg)) {
-			case LiveRegMatrix::IK_Free:
-				// PhysReg is available, allocate it.
-				std::cout << "Assigning to physical register: "; std::cout.flush(); VirtReg.dump();
-				return PhysReg;
-				
-			case LiveRegMatrix::IK_VirtReg:
-				// Only virtual registers in the way, we may be able to spill them.
-				PhysRegSpillCands.push_back(PhysReg);
-				continue;
-				
-			default:
-				// RegMask or RegUnit interference.
-				continue;
+		case LiveRegMatrix::IK_Free:
+			// PhysReg is available, allocate it.
+			std::cout << "Assigning to physical register: "; std::cout.flush(); VirtReg.dump();
+			return PhysReg;
+
+		case LiveRegMatrix::IK_VirtReg:
+			// Only virtual registers in the way, we may be able to spill them.
+			PhysRegSpillCands.push_back(PhysReg);
+			continue;
+
+		default:
+			// RegMask or RegUnit interference.
+			continue;
 		}
 	}
-	
+
 	// Try to spill another interfering reg with less spill weight.
-	for (SmallVectorImpl<unsigned>::iterator PhysRegI = PhysRegSpillCands.begin(),
-		 PhysRegE = PhysRegSpillCands.end(); PhysRegI != PhysRegE; ++PhysRegI) {
-		if (!spillInterferences(VirtReg, *PhysRegI, SplitVRegs))
-			continue;
-		
-		assert(!Matrix->checkInterference(VirtReg, *PhysRegI) &&
-			   "Interference after spill.");
+	for (MCRegister &PhysReg : PhysRegSpillCands) {
+		if (!spillInterferences(VirtReg, PhysReg, SplitVRegs))
+		continue;
+
+		assert(!Matrix->checkInterference(VirtReg, PhysReg) &&
+			"Interference after spill.");
 		// Tell the caller to allocate to this newly freed physical register.
-		return *PhysRegI;
+		return PhysReg;
 	}
-	
+
 	// No other spill candidates were found, so spill the current VirtReg.
-	DEBUG(dbgs() << "spilling: " << VirtReg << '\n');
-	std::cout << "Spilling "; std::cout.flush(); VirtReg.dump();
+	LLVM_DEBUG(dbgs() << "spilling: " << VirtReg << '\n');
 	if (!VirtReg.isSpillable())
 		return ~0u;
-	LiveRangeEdit LRE(&VirtReg, SplitVRegs, *MF, *LIS, VRM);
+	LiveRangeEdit LRE(&VirtReg, SplitVRegs, *MF, *LIS, VRM, this, &DeadRemats);
 	spiller().spill(LRE);
-	
+
 	// The live virtual register requesting allocation was spilled, so tell
 	// the caller not to allocate anything during this round.
 	return 0;
 }
 
 bool RAUSCC::runOnMachineFunction(MachineFunction &mf) {
-	DEBUG(dbgs() << "********** USCC REGISTER ALLOCATION **********\n"
+	LLVM_DEBUG(dbgs() << "********** USCC REGISTER ALLOCATION **********\n"
 		  << "********** Function: "
 		  << mf.getName() << '\n');
 	std::cout << "********** USCC REGISTER ALLOCATION **********\n";
@@ -305,19 +303,19 @@ bool RAUSCC::runOnMachineFunction(MachineFunction &mf) {
 					   getAnalysis<LiveIntervals>(),
 					   getAnalysis<LiveRegMatrix>());
 	
-	calculateSpillWeightsAndHints(*LIS, *MF,
-								  getAnalysis<MachineLoopInfo>(),
-								  getAnalysis<MachineBlockFrequencyInfo>());
+	VirtRegAuxInfo VRAI(*MF, *LIS, *VRM, getAnalysis<MachineLoopInfo>(),
+					getAnalysis<MachineBlockFrequencyInfo>());
+	VRAI.calculateSpillWeightsAndHints();
 	
-	SpillerInstance.reset(createInlineSpiller(*this, *MF, *VRM));
+	SpillerInstance.reset(createInlineSpiller(*this, *MF, *VRM, VRAI));
 	
 	initGraph();
-	simplifyGraph();
+	tryColorGraph();
 	
 	allocatePhysRegs();
 	
 	// Diagnostic output before rewriting
-	DEBUG(dbgs() << "Post alloc VirtRegMap:\n" << *VRM << "\n");
+	LLVM_DEBUG(dbgs() << "Post alloc VirtRegMap:\n" << *VRM << "\n");
 	
 	releaseMemory();
 	return true;
@@ -328,10 +326,16 @@ void RAUSCC::initGraph() {
 	// PA6: Implement
 }
 
-void RAUSCC::simplifyGraph() {
+void RAUSCC::tryColorGraph() {
 	// PA6: Implement
 }
 
+namespace uscc {
+namespace opt {
+
 FunctionPass* createUSCCRegisterAllocator() {
 	return new RAUSCC();
+}
+
+}
 }

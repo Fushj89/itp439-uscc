@@ -13,7 +13,7 @@
 //  These passes will execute if uscc is ran with -O
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -26,6 +26,7 @@
 #include <llvm/Analysis/LoopPass.h>
 #include <llvm/IR/LegacyPassManager.h>
 #include <llvm/IR/Dominators.h>
+#include <llvm/InitializePasses.h>
 #pragma clang diagnostic pop
 
 using llvm::FunctionPass;
@@ -83,6 +84,8 @@ struct LICM : public LoopPass
 	
 	virtual void getAnalysisUsage(llvm::AnalysisUsage& Info) const override;
 
+	// PA5: Add any needed member functions
+
 	// Data regarding the current loop
 	llvm::Loop* mCurrLoop;
 
@@ -95,6 +98,8 @@ struct LICM : public LoopPass
 	// Denotes whether or not loop has been modified
 	bool mChanged;
 };
+
+class llvm::FunctionPass* createUSCCRegisterAllocator();
 	
 } // opt
 } // uscc

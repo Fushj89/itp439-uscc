@@ -5,7 +5,7 @@
 //  Defines exceptions that can be thrown during the parse.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -16,7 +16,7 @@
 
 #include <exception>
 #include <ostream>
-#include "../scan/Tokens.h"
+#include "Tokens.h"
 
 namespace uscc
 {

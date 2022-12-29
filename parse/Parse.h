@@ -11,7 +11,7 @@
 //  source files - Parse.cpp, ParseExpr.cpp, ParseStmt.cpp
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -20,7 +20,7 @@
 
 #pragma once
 
-#include "../scan/Tokens.h"
+#include "Tokens.h"
 #include <initializer_list>
 #include <fstream>
 #include <memory>

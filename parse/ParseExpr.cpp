@@ -6,7 +6,7 @@
 //  functions for the expression grammar rules.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -55,6 +55,7 @@ shared_ptr<ASTLogicalOr> Parser::parseExprPrime(shared_ptr<ASTExpr> lhs)
 	// Must be ||
 	if (peekToken() == Token::Or)
 	{
+		int col = mColNumber;
 		// Make the binary cmp op
 		Token::Tokens op = peekToken();
 		retVal = make_shared<ASTLogicalOr>();
@@ -110,7 +111,7 @@ shared_ptr<ASTLogicalAnd> Parser::parseAndTermPrime(shared_ptr<ASTExpr> lhs)
 shared_ptr<ASTExpr> Parser::parseRelExpr()
 {
 	shared_ptr<ASTExpr> retVal;
-
+	
 	// PA1: Implement
 	
 	return retVal;
@@ -138,7 +139,7 @@ shared_ptr<ASTExpr> Parser::parseNumExpr()
 shared_ptr<ASTBinaryMathOp> Parser::parseNumExprPrime(shared_ptr<ASTExpr> lhs)
 {
 	shared_ptr<ASTBinaryMathOp> retVal;
-
+	
 	// PA1: Implement
 	
 	return retVal;
@@ -148,7 +149,7 @@ shared_ptr<ASTBinaryMathOp> Parser::parseNumExprPrime(shared_ptr<ASTExpr> lhs)
 shared_ptr<ASTExpr> Parser::parseTerm()
 {
 	shared_ptr<ASTExpr> retVal;
-
+	
 	// PA1: Implement
 	
 	return retVal;
@@ -157,7 +158,7 @@ shared_ptr<ASTExpr> Parser::parseTerm()
 shared_ptr<ASTBinaryMathOp> Parser::parseTermPrime(shared_ptr<ASTExpr> lhs)
 {
 	shared_ptr<ASTBinaryMathOp> retVal;
-
+	
 	// PA1: Implement
 	
 	return retVal;
@@ -193,7 +194,7 @@ shared_ptr<ASTExpr> Parser::parseFactor()
 shared_ptr<ASTExpr> Parser::parseParenFactor()
 {
 	shared_ptr<ASTExpr> retVal;
-
+	
 	// PA1: Implement
 	
 	return retVal;
@@ -203,7 +204,7 @@ shared_ptr<ASTExpr> Parser::parseParenFactor()
 shared_ptr<ASTConstantExpr> Parser::parseConstantFactor()
 {
 	shared_ptr<ASTConstantExpr> retVal;
-
+	
 	// PA1: Implement
 	
 	return retVal;
@@ -213,9 +214,9 @@ shared_ptr<ASTConstantExpr> Parser::parseConstantFactor()
 shared_ptr<ASTStringExpr> Parser::parseStringFactor()
 {
 	shared_ptr<ASTStringExpr> retVal;
-
-	// PA1: Implement
 	
+	// PA1: Implement
+
 	return retVal;
 }
 
@@ -454,6 +455,10 @@ shared_ptr<ASTExpr> Parser::parseIdentFactor()
 		}
 	}
 	
+	// If this is a char, convert to an int
+	// (charToInt will do nothing if it's not a char)
+	retVal = charToInt(retVal);
+	
 	return retVal;
 }
 
@@ -471,9 +476,9 @@ shared_ptr<ASTExpr> Parser::parseIncFactor()
 shared_ptr<ASTExpr> Parser::parseDecFactor()
 {
 	shared_ptr<ASTExpr> retVal;
-	
-	// PA1: Implement
 
+	// PA1: Implement
+	
 	return retVal;
 }
 

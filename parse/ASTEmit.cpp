@@ -5,7 +5,7 @@
 //  Implements the emitIR function for every AST node.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -50,10 +50,10 @@ AST_EMIT(ASTProgram)
 		std::vector<llvm::Type*> printfArgs;
 		printfArgs.push_back(llvm::Type::getInt8PtrTy(ctx.mGlobal));
 		
-		FunctionType* printfType = FunctionType::get(llvm::Type::getInt32Ty(ctx.mGlobal),
+		ctx.mPrintfType = FunctionType::get(llvm::Type::getInt32Ty(ctx.mGlobal),
 													 printfArgs, true);
 		
-		Function* func = Function::Create(printfType, GlobalValue::LinkageTypes::ExternalLinkage,
+		Function* func = Function::Create(ctx.mPrintfType, GlobalValue::LinkageTypes::ExternalLinkage,
 										  "printf", ctx.mModule);
 		func->setCallingConv(CallingConv::C);
 		
@@ -72,9 +72,7 @@ AST_EMIT(ASTProgram)
 }
 
 AST_EMIT(ASTFunction)
-{
-	FunctionType* funcType = nullptr;
-	
+{	
 	// First get the return type (there's only three choices)
 	llvm::Type* retType = nullptr;
 	if (mReturnType == Type::Int)
@@ -92,7 +90,7 @@ AST_EMIT(ASTFunction)
 	
 	if (mArgs.size() == 0)
 	{
-		funcType = FunctionType::get(retType, false);
+		mFuncType = FunctionType::get(retType, false);
 	}
 	else
 	{
@@ -103,11 +101,11 @@ AST_EMIT(ASTFunction)
 			args.push_back(arg->getIdent().llvmType());
 		}
 		
-		funcType = FunctionType::get(retType, args, false);
+		mFuncType = FunctionType::get(retType, args, false);
 	}
 	
 	// Create the function, and make it the current one
-	ctx.mFunc = Function::Create(funcType,
+	ctx.mFunc = Function::Create(mFuncType,
 								 GlobalValue::LinkageTypes::ExternalLinkage,
 								 mIdent.getName(), ctx.mModule);
 	
@@ -174,7 +172,7 @@ AST_EMIT(ASTArraySub)
 	
 	// GEP from the array address
 	IRBuilder<> build(ctx.mBlock);
-	return build.CreateInBoundsGEP(addr, arrayIdx);
+	return build.CreateInBoundsGEP(addr->getType()->getPointerElementType(), addr, arrayIdx);
 }
 
 // Expressions
@@ -394,7 +392,7 @@ AST_EMIT(ASTArrayExpr)
 	// Now load this value and return
 	
 	// NOTE: This still needs to be a load because arrays are in memory
-	return build.CreateLoad(addr);
+	return build.CreateLoad(addr->getType()->getPointerElementType(), addr);
 }
 
 AST_EMIT(ASTFuncExpr)
@@ -418,14 +416,14 @@ AST_EMIT(ASTFuncExpr)
 				gepIdx.push_back(ctx.mZero);
 				gepIdx.push_back(ctx.mZero);
 				
-				argValue = build.CreateInBoundsGEP(argValue, gepIdx);
+				argValue = build.CreateInBoundsGEP(argValue->getType()->getPointerElementType(), argValue, gepIdx);
 			}
 			else
 			{
 				IRBuilder<> build(ctx.mBlock);				
 				// Need to return the address of the specific index in question
 				// So need a GEP
-				argValue = build.CreateInBoundsGEP(argValue, ctx.mZero);
+				argValue = build.CreateInBoundsGEP(argValue->getType()->getPointerElementType(), argValue, ctx.mZero);
 			}
 		}
 			
@@ -438,11 +436,12 @@ AST_EMIT(ASTFuncExpr)
 	IRBuilder<> build(ctx.mBlock);
 	if (mType != Type::Void)
 	{
-		retVal = build.CreateCall(mIdent.getAddress(), callList, "call");
+		retVal = build.CreateCall(mIdent.getFunction()->getFuncType(), mIdent.getAddress(), callList, "call");
 	}
 	else
 	{
-		retVal = build.CreateCall(mIdent.getAddress(), callList);
+		FunctionType* funcType = &mIdent == ctx.mPrintfIdent ? ctx.mPrintfType : mIdent.getFunction()->getFuncType();
+		retVal = build.CreateCall(funcType, mIdent.getAddress(), callList);
 	}
 	
 	return retVal;
@@ -505,11 +504,11 @@ AST_EMIT(ASTDecl)
 			gepIdx.push_back(ctx.mZero);
 			gepIdx.push_back(ctx.mZero);
 			
-			Value*  src = build.CreateGEP(declExpr, gepIdx);
+			Value*  src = build.CreateGEP(declExpr->getType()->getPointerElementType(), declExpr, gepIdx);
 			
 			// Memcpy into the array
 			// memcpy(dest, src, size, align, volatile)
-			build.CreateMemCpy(arrayLoc, src, mIdent.getArrayCount(), 1);
+			build.CreateMemCpy(arrayLoc, MaybeAlign(), src, MaybeAlign(), mIdent.getArrayCount(), 1);
 		}
 		else
 		{

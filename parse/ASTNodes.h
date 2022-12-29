@@ -9,7 +9,7 @@
 //  contents as well as generating the LLVM IR.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -26,7 +26,7 @@
 
 #include "Types.h"
 #include "Symbols.h"
-#include "../scan/Tokens.h"
+#include "Tokens.h"
 
 // Macro so I don't have to copy/paste over and over
 #define AST_DECL_PRINT_EMIT() \
@@ -36,6 +36,7 @@ virtual llvm::Value* emitIR(CodeContext& ctx) noexcept override;
 namespace llvm
 {
 	class Value;
+	class FunctionType;
 }
 
 namespace uscc
@@ -104,6 +105,8 @@ public:
 	bool checkArgType(unsigned int argNum, Type type) const noexcept;
 	
 	Type getArgType(unsigned int argNum) const noexcept;
+
+	llvm::FunctionType* getFuncType() const noexcept { return mFuncType; }
 	
 	AST_DECL_PRINT_EMIT();
 private:
@@ -112,6 +115,7 @@ private:
 	Identifier& mIdent;
 	SymbolTable::ScopeTable& mScopeTable;
 	Type mReturnType;
+	llvm::FunctionType* mFuncType = nullptr;
 };
 
 class ASTArgDecl : public ASTNode

@@ -21,3 +21,5 @@ scan/FlexLexer.cpp
 *.s
 *.out
 .vs/
+build/
+Test.md

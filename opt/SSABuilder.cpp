@@ -5,7 +5,7 @@
 //  Implements SSABuilder class
 //  
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -53,12 +53,12 @@ void SSABuilder::writeVariable(Identifier* var, BasicBlock* block, Value* value)
 Value* SSABuilder::readVariable(Identifier* var, BasicBlock* block)
 {
 	// PA4: Implement
-	
+
 	return nullptr;
 }
 
 // This is called to add a new block to the maps
-void SSABuilder::addBlock(BasicBlock* block, bool isSealed /* = false */)
+void SSABuilder::addBlock(BasicBlock* block, bool isSealed)
 {
 	// PA4: Implement
 }
@@ -73,27 +73,23 @@ void SSABuilder::sealBlock(llvm::BasicBlock* block)
 // Recursively search predecessor blocks for a variable
 Value* SSABuilder::readVariableRecursive(Identifier* var, BasicBlock* block)
 {
-	Value* retVal = nullptr;
-	
 	// PA4: Implement
-	
-	return retVal;
+
+	return nullptr;
 }
 
 // Adds phi operands based on predecessors of the containing block
 Value* SSABuilder::addPhiOperands(Identifier* var, PHINode* phi)
 {
 	// PA4: Implement
-	
+
 	return nullptr;
 }
 
 // Removes trivial phi nodes
 Value* SSABuilder::tryRemoveTrivialPhi(llvm::PHINode* phi)
 {
-	Value* same = nullptr;
-	
 	// PA4: Implement
-	
-	return same;
+
+	return nullptr;
 }

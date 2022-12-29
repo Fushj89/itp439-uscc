@@ -6,7 +6,7 @@
 //  This removes blocks from the CFG which are unreachable.
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -31,7 +31,7 @@ namespace opt
 bool DeadBlocks::runOnFunction(Function& F)
 {
 	bool changed = false;
-	
+
 	// PA5: Implement
 	
 	return changed;

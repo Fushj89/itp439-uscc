@@ -7,7 +7,7 @@
 //  replace the instruction with the computed result
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -75,7 +75,7 @@ bool ConstantOps::runOnFunction(Function& F) {
 					// If we did a calculation, replace this instruction now
 					if (didCalc)
 					{
-						removeSet.insert(instrIter);
+						removeSet.insert(&*instrIter);
 						instrIter->replaceAllUsesWith(ConstantInt::get(instrIter->getContext(), result));
 					}
 				}
@@ -116,7 +116,7 @@ bool ConstantOps::runOnFunction(Function& F) {
 						}
 						
 						// Replace the instruction
-						removeSet.insert(instrIter);
+						removeSet.insert(&*instrIter);
 						if (result)
 						{
 							instrIter->replaceAllUsesWith(ConstantInt::getTrue(instrIter->getContext()));

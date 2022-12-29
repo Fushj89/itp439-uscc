@@ -7,7 +7,7 @@
 //  recursive descent functions such as parseProgram
 //
 //---------------------------------------------------------
-//  Copyright (c) 2014, Sanjay Madhav
+//  Copyright (c) 2014-2022, Sanjay Madhav
 //  All rights reserved.
 //
 //  This file is distributed under the BSD license.
@@ -374,6 +374,8 @@ const char* Parser::getTypeText(Type type) const noexcept
 		case Type::Function:
 			return "function";
 	}
+
+	return "";
 }
 
 // Takes the expression, and if it's a char expression, converts it to an int type
