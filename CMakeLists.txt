@@ -11,15 +11,15 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Woverloaded-virtual\
  -Wcast-qual -Wno-deprecated-register -Wno-deprecated-declarations")
 
 if(NOT DEFINED USCC_LLVM_LIB_DIR)
-	set(USCC_LLVM_LIB_DIR "../llvm-project/build/lib")
+	set(USCC_LLVM_LIB_DIR "../../swift-project/build/Ninja-Debug/llvm-macosx-arm64/lib")
 endif()
 
 if(NOT DEFINED USCC_LLVM_INCLUDE_DIR)
-	set(USCC_LLVM_INCLUDE_DIR "../llvm-project/llvm/include")
+	set(USCC_LLVM_INCLUDE_DIR "../../swift-project/llvm-project/llvm/include")
 endif()
 
 if(NOT DEFINED USCC_LLVM_CONFIG_INCLUDE_DIR)
-	set(USCC_LLVM_CONFIG_INCLUDE_DIR "../llvm-project/build/include")
+	set(USCC_LLVM_CONFIG_INCLUDE_DIR "../../swift-project/build/Ninja-Debug/llvm-macosx-arm64/include")
 endif()
 
 if(APPLE)

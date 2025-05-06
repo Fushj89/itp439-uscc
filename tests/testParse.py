@@ -113,7 +113,19 @@ class ParseTests(unittest.TestCase):
 			checkOutput = True
 		
 		if checkOutput:
+
+			# print("xxxxxxxxxxxxxx outputStr xxxxxxxxxxxxx")
+			# print(outputStr)
+
+			# print("xxxxxxxxxxxxxx expectedStr xxxxxxxxxxxxx")
+			# print(expectedStr)
+
+
+
 			self.internalMultiLineEqual(expectedStr, outputStr, fileName + ".usc: uscc error messages don't match")
+
+
+
 		else:
 			failInfo = '\n\n'
 			failInfo = failInfo + fileName + '.usc: compiled but should not have'
@@ -176,8 +188,8 @@ class ParseTests(unittest.TestCase):
 	def test_parse02e(self):
 		self.checkError("parse02e")
 		
-	#def test_parse03e(self):
-	#	self.checkError("parse03e")
+	def test_parse03e(self):
+		self.checkError("parse03e")
 		
 	def test_parse04e(self):
 		self.checkError("parse04e")

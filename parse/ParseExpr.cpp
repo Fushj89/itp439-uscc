@@ -17,6 +17,7 @@
 #include "Symbols.h"
 #include <iostream>
 #include <sstream>
+#include <string>
 
 using namespace uscc::parse;
 using namespace uscc::scan;
@@ -93,7 +94,12 @@ shared_ptr<ASTExpr> Parser::parseAndTerm()
 
 	// PA1: This should not directly check factor
 	// but instead implement the proper grammar rule
-	retVal = parseFactor();
+	auto lhs = parseRelExpr();
+	if (lhs)
+	{
+		retVal = parseAndTermPrime(lhs);
+		retVal = retVal ?: lhs;
+	}
 	
 	return retVal;
 }
@@ -103,6 +109,28 @@ shared_ptr<ASTLogicalAnd> Parser::parseAndTermPrime(shared_ptr<ASTExpr> lhs)
 	shared_ptr<ASTLogicalAnd> retVal;
 
 	// PA1: Implement
+	if (mCurrToken == Token::And)
+	{
+		retVal = make_shared<ASTLogicalAnd>();
+
+		consumeToken();
+
+		auto rhs = parseRelExpr();
+		retVal->setLHS(lhs);
+		retVal->setRHS(rhs);
+
+		if (!rhs)
+		{
+			throw OperandMissing(Token::And);
+		}
+		
+
+		while (auto r = parseAndTermPrime(retVal))
+		{
+			retVal = r;
+		}
+		
+	}
 	
 	return retVal;
 }
@@ -112,7 +140,12 @@ shared_ptr<ASTExpr> Parser::parseRelExpr()
 {
 	shared_ptr<ASTExpr> retVal;
 	
-	// PA1: Implement
+	auto lhs = parseNumExpr();
+	if (lhs)
+	{
+		retVal = parseRelExprPrime(lhs);
+		retVal = retVal ?: lhs;
+	}
 	
 	return retVal;
 }
@@ -121,7 +154,30 @@ shared_ptr<ASTBinaryCmpOp> Parser::parseRelExprPrime(shared_ptr<ASTExpr> lhs)
 {
 	shared_ptr<ASTBinaryCmpOp> retVal;
 	
-	// PA1: Implement
+	if (peekIsOneOf({Token::EqualTo, Token::NotEqual, Token::GreaterThan, Token::LessThan}))
+	{
+		retVal = make_shared<ASTBinaryCmpOp>(mCurrToken);
+
+		auto op = peekToken();
+
+		consumeToken();
+		auto rhs = parseNumExpr();
+
+		retVal->setLHS(lhs);
+		retVal->setRHS(rhs);
+
+		if (!rhs)
+		{
+			throw OperandMissing(op);
+		}
+
+		while (auto r = parseRelExprPrime(retVal))
+		{
+			retVal = r;
+		}
+
+	}
+	
 	
 	return retVal;
 }
@@ -132,7 +188,16 @@ shared_ptr<ASTExpr> Parser::parseNumExpr()
 	shared_ptr<ASTExpr> retVal;
 	
 	// PA1: Implement
-	
+	auto lhs = parseTerm();
+	if (lhs)
+	{
+		retVal = parseNumExprPrime(lhs);
+		if (!retVal)
+		{
+			retVal = lhs;
+		}
+	}
+
 	return retVal;
 }
 
@@ -141,7 +206,27 @@ shared_ptr<ASTBinaryMathOp> Parser::parseNumExprPrime(shared_ptr<ASTExpr> lhs)
 	shared_ptr<ASTBinaryMathOp> retVal;
 	
 	// PA1: Implement
-	
+	if (peekIsOneOf({Token::Plus, Token::Minus})) {
+
+		auto op = peekToken();
+		retVal = make_shared<ASTBinaryMathOp>(mCurrToken);
+
+		consumeToken();
+		auto rhs = parseTerm();
+
+		retVal->setLHS(lhs);
+		retVal->setRHS(rhs);
+
+		if (!rhs)
+		{
+			throw OperandMissing(op);
+		}
+
+		while (auto r = parseNumExprPrime(retVal))
+		{
+			retVal = r;
+		}
+	}
 	return retVal;
 }
 
@@ -151,7 +236,16 @@ shared_ptr<ASTExpr> Parser::parseTerm()
 	shared_ptr<ASTExpr> retVal;
 	
 	// PA1: Implement
-	
+
+	if (auto lhs = parseValue())
+	{
+		retVal = parseTermPrime(lhs);
+		if (!retVal)
+		{
+			retVal = lhs;
+		}
+	}
+
 	return retVal;
 }
 
@@ -160,7 +254,29 @@ shared_ptr<ASTBinaryMathOp> Parser::parseTermPrime(shared_ptr<ASTExpr> lhs)
 	shared_ptr<ASTBinaryMathOp> retVal;
 	
 	// PA1: Implement
-	
+
+	if (peekIsOneOf({Token::Mult, Token::Div, Token::Mod}))
+	{
+		auto op = peekToken();
+		retVal = make_shared<ASTBinaryMathOp>(mCurrToken);
+
+		consumeToken();
+		auto rhs = parseValue();
+
+		retVal->setLHS(lhs);
+		retVal->setRHS(rhs);
+
+		if (!rhs)
+		{
+			throw OperandMissing(op);
+		}
+
+		while (auto r = parseTermPrime(retVal))
+		{
+			retVal = r;
+		}
+	}
+
 	return retVal;
 }
 
@@ -171,6 +287,23 @@ shared_ptr<ASTExpr> Parser::parseValue()
 	
 	// PA1: Implement
 	
+	bool isNot = peekAndConsume(Token::Not);
+	retVal = parseFactor();
+
+	if (isNot)
+	{
+		if (retVal)
+		{
+			retVal = make_shared<ASTNotExpr>(retVal);
+		} 
+		else
+		{
+			throw ParseExceptMsg("! must be followed by an expression.");
+
+		}
+	}
+
+
 	return retVal;
 }
 
@@ -186,7 +319,20 @@ shared_ptr<ASTExpr> Parser::parseFactor()
 	if ((retVal = parseIdentFactor()))
 		;
 	// PA1: Add additional cases
-	
+
+	else if ((retVal = parseConstantFactor()))
+		;
+	else if ((retVal = parseStringFactor()))
+		;
+	else if ((retVal = parseParenFactor()))
+		;
+	else if ((retVal = parseDecFactor()))
+		;
+	else if ((retVal = parseIncFactor()))
+		;
+	else if ((retVal = parseAddrOfArrayFactor()))
+		;
+		
 	return retVal;
 }
 
@@ -196,7 +342,17 @@ shared_ptr<ASTExpr> Parser::parseParenFactor()
 	shared_ptr<ASTExpr> retVal;
 	
 	// PA1: Implement
-	
+	if (mCurrToken == Token::LParen)
+	{
+		consumeToken();
+		retVal = parseExpr();
+		if (!retVal)
+		{
+			throw ParseExceptMsg("Not a valid expression inside parenthesis");
+		}
+		matchToken(Token::RParen);
+	}
+
 	return retVal;
 }
 
@@ -206,6 +362,12 @@ shared_ptr<ASTConstantExpr> Parser::parseConstantFactor()
 	shared_ptr<ASTConstantExpr> retVal;
 	
 	// PA1: Implement
+
+	if (mCurrToken == Token::Constant)
+	{
+		retVal = make_shared<ASTConstantExpr>(getTokenTxt());
+		consumeToken();
+	}
 	
 	return retVal;
 }
@@ -216,7 +378,12 @@ shared_ptr<ASTStringExpr> Parser::parseStringFactor()
 	shared_ptr<ASTStringExpr> retVal;
 	
 	// PA1: Implement
-
+	if (mCurrToken == Token::String)
+	{
+		retVal = make_shared<ASTStringExpr>(getTokenTxt(), mStrings);
+		consumeToken();
+	}
+	
 	return retVal;
 }
 
@@ -468,6 +635,21 @@ shared_ptr<ASTExpr> Parser::parseIncFactor()
 	shared_ptr<ASTExpr> retVal;
 	
 	// PA1: Implement
+
+	if (mCurrToken == Token::Inc)
+	{
+		consumeToken();
+		auto name = getTokenTxt();
+		auto id = mSymbols.getIdentifier(name);
+		if (!id)
+		{
+			id = mSymbols.createIdentifier(name);
+		}
+	
+		retVal = make_shared<ASTIncExpr>(*id);
+		consumeToken();
+	}
+	
 	
 	return retVal;
 }
@@ -478,6 +660,20 @@ shared_ptr<ASTExpr> Parser::parseDecFactor()
 	shared_ptr<ASTExpr> retVal;
 
 	// PA1: Implement
+
+	if (mCurrToken == Token::Dec)
+	{
+		consumeToken();
+		auto name = getTokenTxt();
+		auto id = mSymbols.getIdentifier(name);
+		if (!id)
+		{
+			id = mSymbols.createIdentifier(name);
+		}
+	
+		retVal = make_shared<ASTDecExpr>(*id);
+		consumeToken();
+	}
 	
 	return retVal;
 }
@@ -488,6 +684,37 @@ shared_ptr<ASTExpr> Parser::parseAddrOfArrayFactor()
 	shared_ptr<ASTExpr> retVal;
 	
 	// PA1: Implement
+
+	if (mCurrToken == Token::Addr)
+	{
+		consumeToken();
+
+		if (peekToken() != Token::Identifier)
+		{
+			throw ParseExceptMsg("& must be followed by an identifier.");
+		}
+
+		auto name = getTokenTxt();
+
+		consumeToken();
+		matchToken(Token::LBracket);
+		auto expr = parseExpr();
+		if (!expr)
+		{
+			throw ParseExceptMsg("Missing required subscript expression.");
+		}
+		
+		matchToken(Token::RBracket);
+		auto id = mSymbols.getIdentifier(name);
+		if (!id)
+		{
+			id = mSymbols.createIdentifier(name);
+		}
+		
+		auto sub = make_shared<ASTArraySub>(*id, expr);
+		retVal = make_shared<ASTAddrOfArray>(sub);
+	}
 	
+
 	return retVal;
 }

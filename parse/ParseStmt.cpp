@@ -212,10 +212,23 @@ shared_ptr<ASTStmt> Parser::parseStmt()
 		// NOTE: AssignStmt HAS to go before ExprStmt!!
 		// Read comments in AssignStmt for why.
 		if ((retVal = parseCompoundStmt()))
-			;
+			;		
 		else if ((retVal = parseAssignStmt()))
 			;
 		// PA1: Add additional cases
+		else if ((retVal = parseReturnStmt()))
+			;
+
+		else if ((retVal = parseWhileStmt()))
+			;
+		else if ((retVal = parseIfStmt()))
+			;
+
+		else if ((retVal = parseExprStmt()))
+			;
+		else if ((retVal = parseNullStmt()))
+			;
+
 		else if (peekIsOneOf({Token::Key_int, Token::Key_char}))
 		{
 			throw ParseExceptMsg("Declarations are only allowed at the beginning of a scope block");
@@ -250,9 +263,56 @@ shared_ptr<ASTStmt> Parser::parseStmt()
 shared_ptr<ASTCompoundStmt> Parser::parseCompoundStmt(bool isFuncBody)
 {
 	shared_ptr<ASTCompoundStmt> retVal;
-	
+
 	// PA1: Implement
+
+	if (mCurrToken != Token::LBrace)
+	{
+		return nullptr;
+	}
+
+	consumeToken();
 	
+	retVal = std::make_shared<ASTCompoundStmt>();
+	shared_ptr<ASTDecl> decl = nullptr;
+	shared_ptr<ASTStmt> stmt = nullptr;
+	
+	do
+	{
+		decl = parseDecl();
+		if (decl)
+		{
+			retVal->addDecl(decl);
+
+		} else {
+			stmt = parseStmt();
+			if (stmt)
+			{
+				retVal->addStmt(stmt);
+			}
+
+			try
+			{
+				if (peekIsOneOf({Token::Key_int, Token::Key_char}))
+				{
+					throw ParseExceptMsg("Declarations are only allowed at the beginning of a scope block");
+				}	
+			}
+			catch (ParseExcept& e)
+			{
+				reportError(e);
+				if (peekToken() == Token::EndOfFile)
+				{
+					throw EOFExcept();
+				}
+			}
+
+
+		}
+	} while (decl || stmt);
+
+	matchToken(Token::RBrace);
+		
 	return retVal;
 }
 
@@ -378,6 +438,51 @@ shared_ptr<ASTIfStmt> Parser::parseIfStmt()
 	shared_ptr<ASTIfStmt> retVal;
 	
 	// PA1: Implement
+
+	if (mCurrToken == Token::Key_if)
+	{
+		consumeToken();
+		shared_ptr<ASTExpr> expr;
+
+		try 
+		{
+			matchToken(Token::LParen);
+			expr = parseExpr();
+			if (!expr)
+			{
+				throw ParseExceptMsg("Invalid condition for if statement");
+			}
+			matchToken(Token::RParen);
+		}
+		catch (ParseExcept &e)
+		{
+			reportError(e);
+			consumeUntil(Token::SemiColon);
+			if (peekToken() == Token::EndOfFile)
+			{
+				throw EOFExcept();
+			}	
+			consumeToken();
+		}
+
+		
+		auto thenStmt = parseStmt();
+
+		shared_ptr<ASTStmt> elseStmt = nullptr;
+		if (mCurrToken == Token::Key_else)
+		{
+			consumeToken();
+			if (mCurrToken == Token::Key_if)
+			{
+				elseStmt = parseIfStmt();
+			} else {
+				elseStmt = parseStmt();
+			}
+		}
+
+		retVal = make_shared<ASTIfStmt>(expr, thenStmt, elseStmt);
+	}
+	
 	
 	return retVal;
 }
@@ -387,6 +492,35 @@ shared_ptr<ASTWhileStmt> Parser::parseWhileStmt()
 	shared_ptr<ASTWhileStmt> retVal;
 	
 	// PA1: Implement
+	if (mCurrToken == Token::Key_while)
+	{
+		consumeToken();
+		shared_ptr<ASTExpr> expr;
+
+		try
+		{
+			matchToken(Token::LParen);
+			expr = parseExpr();
+			if (!expr)
+			{
+				throw ParseExceptMsg("Invalid condition for while statement");
+			}
+			matchToken(Token::RParen);
+		}
+		catch (ParseExcept& e)
+		{
+			reportError(e);
+			consumeUntil(Token::SemiColon);
+			if (peekToken() == Token::EndOfFile)
+			{
+				throw EOFExcept();
+			}
+		}
+
+		auto loop = parseStmt();
+
+		retVal = make_shared<ASTWhileStmt>(expr, loop);
+	}
 	
 	return retVal;
 }
@@ -396,7 +530,24 @@ shared_ptr<ASTReturnStmt> Parser::parseReturnStmt()
 	shared_ptr<ASTReturnStmt> retVal;
 	
 	// PA1: Implement
-	
+
+	if (mCurrToken != Token::Key_return)
+	{
+		return nullptr;
+	}
+
+	consumeToken();
+
+	if (mCurrToken == Token::SemiColon)
+	{
+		retVal = make_shared<ASTReturnStmt>(nullptr);
+		consumeToken();
+	} else {
+		auto expr = parseExpr();
+		retVal = make_shared<ASTReturnStmt>(expr);
+		matchToken(Token::SemiColon);
+	}
+		
 	return retVal;
 }
 
@@ -405,6 +556,13 @@ shared_ptr<ASTExprStmt> Parser::parseExprStmt()
 	shared_ptr<ASTExprStmt> retVal;
 	
 	// PA1: Implement
+
+	auto expr = parseExpr();
+	if (expr)
+	{
+		retVal = make_shared<ASTExprStmt>(expr);
+		matchToken(Token::SemiColon);
+	}
 	
 	return retVal;
 }
@@ -414,6 +572,12 @@ shared_ptr<ASTNullStmt> Parser::parseNullStmt()
 	shared_ptr<ASTNullStmt> retVal;
 	
 	// PA1: Implement
+
+	if (peekToken() == Token::SemiColon)
+	{
+		consumeToken();
+		retVal = make_shared<ASTNullStmt>();
+	}
 	
 	return retVal;
 }
