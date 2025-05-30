@@ -149,6 +149,18 @@ shared_ptr<ASTDecl> Parser::parseDecl()
 				}
 				
 				// PA2: Type checks
+				if (ident->getType() == Type::Char && assignExpr->getType() == Type::Int)
+				{
+					assignExpr = intToChar(assignExpr);
+				} 
+				else if (ident->getType() != assignExpr->getType())
+				{
+					std::string err("Cannot assign an expression of type ");
+					err += getTypeText(assignExpr->getType());
+					err += " to ";
+					err += getTypeText(ident->getType());
+					reportSemantError(err, col);
+				}
 				
 				// If this is a character array, we need to do extra checks
 				if (ident->getType() == Type::CharArray)
@@ -271,6 +283,11 @@ shared_ptr<ASTCompoundStmt> Parser::parseCompoundStmt(bool isFuncBody)
 		return nullptr;
 	}
 
+	if (!isFuncBody)
+	{
+		mSymbols.enterScope();
+	}
+	
 	consumeToken();
 	
 	retVal = std::make_shared<ASTCompoundStmt>();
@@ -306,10 +323,27 @@ shared_ptr<ASTCompoundStmt> Parser::parseCompoundStmt(bool isFuncBody)
 					throw EOFExcept();
 				}
 			}
-
-
 		}
 	} while (decl || stmt);
+
+	
+	if (isFuncBody) 
+	{
+		if (mCurrReturnType == Type::Void)
+		{
+			auto stmt = make_shared<ASTReturnStmt>(nullptr);
+			retVal->addStmt(stmt);
+		} else {
+			auto stmt = retVal->getLastStmt();
+			if (!stmt || !dynamic_cast<ASTReturnStmt *>(stmt.get()))
+			{
+				reportSemantError("USC requires non-void functions to end with a return");
+			}
+		}
+	} else 
+	{
+		mSymbols.exitScope();
+	}
 
 	matchToken(Token::RBrace);
 		
@@ -410,6 +444,26 @@ shared_ptr<ASTStmt> Parser::parseAssignStmt()
 			else
 			{
 				// PA2: Check for semantic errors
+				if (ident->isArray())
+				{
+					reportSemantError("Reassignment of arrays is not allowed", col);
+
+				}
+				else if (ident->getType() == Type::Char && expr->getType() == Type::Int)
+				{
+					expr = intToChar(expr);
+				}  
+				else if (ident->getType() != expr->getType())
+				{
+					std::string err("Cannot assign an expression of type ");
+					err += getTypeText(expr->getType());
+					err += " to ";
+					err += getTypeText(ident->getType());
+					reportSemantError(err, col);
+
+				} else {
+
+				}
 				
 				retVal = make_shared<ASTAssignStmt>(*ident, expr);
 			}
@@ -540,14 +594,33 @@ shared_ptr<ASTReturnStmt> Parser::parseReturnStmt()
 
 	if (mCurrToken == Token::SemiColon)
 	{
+		if (mCurrReturnType != Type::Void)
+		{
+			reportSemantError("Invalid empty return in non-void function");
+		}
 		retVal = make_shared<ASTReturnStmt>(nullptr);
 		consumeToken();
 	} else {
+
+		auto col = mColNumber;
 		auto expr = parseExpr();
+
+		if (mCurrReturnType == Type::Char && expr->getType() == Type::Int)
+		{
+			expr = intToChar(expr);
+		}
+
+		if (expr->getType() != mCurrReturnType)
+		{
+			std::string errMsg("Expected type ");
+			errMsg += getTypeText(mCurrReturnType);
+			errMsg += " in return statement";
+			reportSemantError(errMsg, col);
+		}
 		retVal = make_shared<ASTReturnStmt>(expr);
 		matchToken(Token::SemiColon);
 	}
-		
+
 	return retVal;
 }
 

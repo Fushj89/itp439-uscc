@@ -43,7 +43,7 @@ Parser::Parser(const char* fileName, std::ostream* errStream,
 , mColNumber(1)
 , mUnusedIdent(nullptr)
 , mNeedPrintf(false)
-, mCheckSemant(false) // PA2: Change to true
+, mCheckSemant(true) // PA2: Change to true
 , mOutputSymbols(outputSymbols)
 {
 	if (mFileStream.is_open())
@@ -352,7 +352,17 @@ Identifier* Parser::getVariable(const char* name) noexcept
 {
 	// PA2: Implement properly
 	
-	Identifier* ident = mSymbols.createIdentifier(name);
+	Identifier* ident = mSymbols.getIdentifier(name);
+	if (!ident)
+	{
+		ident = mSymbols.getIdentifier("@@variable");
+
+		std::string err("Use of undeclared identifier ");
+		err += '\'';
+		err += name;
+		err += '\'';
+		reportSemantError(err);
+	}
 	
 	return ident;
 }
@@ -386,6 +396,17 @@ std::shared_ptr<ASTExpr> Parser::charToInt(std::shared_ptr<ASTExpr> expr) noexce
 	std::shared_ptr<ASTExpr> retVal = expr;
 	
 	// PA2: Implement
+	if (retVal && retVal->getType() == Type::Char)
+	{
+		if (auto constant = dynamic_cast<ASTConstantExpr *>(retVal.get()))
+		{
+			constant->changeToInt();
+		} else if (auto toChar = dynamic_cast<ASTToCharExpr *>(retVal.get())) {
+			retVal = toChar->getChild();
+		} else {
+			retVal = make_shared<ASTToIntExpr>(retVal);
+		}
+	}
 	
 	return retVal;
 }
@@ -396,6 +417,18 @@ std::shared_ptr<ASTExpr> Parser::intToChar(std::shared_ptr<ASTExpr> expr) noexce
 	std::shared_ptr<ASTExpr> retVal = expr;
 	
 	// PA2: Implement
+		if (retVal && retVal->getType() == Type::Int)
+	{
+		if (auto constant = dynamic_cast<ASTConstantExpr *>(retVal.get()))
+		{
+			constant->changeToChar();
+		} else if (auto toInt = dynamic_cast<ASTToIntExpr *>(retVal.get())) {
+			retVal = toInt->getChild();
+		} else {
+			retVal = make_shared<ASTToCharExpr>(retVal);
+		}
+	}
+
 	
 	return retVal;
 }

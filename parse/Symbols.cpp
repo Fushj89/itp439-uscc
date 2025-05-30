@@ -114,11 +114,24 @@ void Identifier::writeTo(CodeContext& ctx, llvm::Value* value) noexcept
 SymbolTable::SymbolTable() noexcept
 {
 	// PA2: Implement
+	mCurrScope = nullptr;
+	mCurrScope = enterScope();
+
+	createIdentifier("@@function")->setType(Type::Function);
+	createIdentifier("@@variable")->setType(Type::Int);
+	createIdentifier("printf")->setType(Type::Function);
 }
 
 SymbolTable::~SymbolTable() noexcept
 {
 	// PA2: Implement
+
+	while (mCurrScope != nullptr)
+	{
+		auto parent = mCurrScope->getParent();
+		delete mCurrScope;
+		mCurrScope = parent;
+	}
 }
 
 // Returns true if this variable is already declared
@@ -128,8 +141,7 @@ SymbolTable::~SymbolTable() noexcept
 bool SymbolTable::isDeclaredInScope(const char* name) const noexcept
 {
 	// PA2: Implement
-
-	return false;
+	return mCurrScope->searchInScope(name) != nullptr;
 }
 
 // Creates the requested identifier, and returns a pointer
@@ -138,9 +150,17 @@ bool SymbolTable::isDeclaredInScope(const char* name) const noexcept
 // This means you should first check with isDeclaredInScope.
 Identifier* SymbolTable::createIdentifier(const char* name)
 {
-	Identifier* ident = new Identifier(name);
-	
+
+	auto ident = mCurrScope->searchInScope(name);
+	if (ident)
+	{
+		return ident;
+	}
+
+	ident = new Identifier(name);
+
 	// PA2: Add to current scope table
+	mCurrScope->addIdentifier(ident);
 	
 	return ident;
 }
@@ -150,14 +170,16 @@ Identifier* SymbolTable::createIdentifier(const char* name)
 Identifier* SymbolTable::getIdentifier(const char* name)
 {
 	// PA2: Implement properly
-	return new Identifier(name);
+	return mCurrScope->search(name);
 }
 
 // Enters a new scope, and returns a pointer to this scope table
 SymbolTable::ScopeTable* SymbolTable::enterScope()
 {
 	// PA2: Implement
-	return nullptr;
+
+	mCurrScope = new ScopeTable(mCurrScope);
+	return mCurrScope;
 }
 
 // Exits the current scope and moves the current scope back to
@@ -165,6 +187,12 @@ SymbolTable::ScopeTable* SymbolTable::enterScope()
 void SymbolTable::exitScope()
 {
 	// PA2: Implement
+	if (mCurrScope)
+	{
+		auto parent = mCurrScope->getParent();
+		// delete mCurrScope;
+		mCurrScope = parent;
+	}
 }
 
 // Prints the symbol table to the specified stream
@@ -181,17 +209,31 @@ SymbolTable::ScopeTable::ScopeTable(ScopeTable* parent) noexcept
 : mParent(parent)
 {
 	// PA2: Implement
+	if (parent)
+	{
+		parent->mChildren.push_back(this);
+	}
 }
 
 SymbolTable::ScopeTable::~ScopeTable() noexcept
 {
 	// PA2: Implement
+
+	for (auto i = mChildren.rbegin(); i != mChildren.rend(); i++)
+	{
+		delete *i;
+	}
+
+	for (auto iter = mSymbols.begin(); iter != mSymbols.end(); iter++) {
+		delete iter->second;
+	}
 }
 
 // Adds the requested identifier to the table
 void SymbolTable::ScopeTable::addIdentifier(Identifier* ident)
 {
 	// PA2: Implement
+	mSymbols[ident->mName] = ident;
 }
 
 // Searches this scope for an identifier with
@@ -199,6 +241,13 @@ void SymbolTable::ScopeTable::addIdentifier(Identifier* ident)
 Identifier* SymbolTable::ScopeTable::searchInScope(const char* name) noexcept
 {
 	// PA2: Implement
+	
+	auto iter = mSymbols.find(name);
+	if (iter != mSymbols.end())
+	{
+		return iter->second;
+	}
+
 	return nullptr;
 }
 
@@ -207,6 +256,22 @@ Identifier* SymbolTable::ScopeTable::searchInScope(const char* name) noexcept
 Identifier* SymbolTable::ScopeTable::search(const char* name) noexcept
 {
 	// PA2: Implement
+	if (name == nullptr)
+	{
+		return nullptr;
+	}
+	
+	auto scope = this;
+	while (scope != nullptr)
+	{	
+		Identifier *ident = scope->searchInScope(name);
+		if (ident)
+		{
+			return ident;
+		}
+		scope = scope->mParent;
+	}
+
 	return nullptr;
 }
 

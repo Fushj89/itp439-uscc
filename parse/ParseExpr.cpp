@@ -75,6 +75,15 @@ shared_ptr<ASTLogicalOr> Parser::parseExprPrime(shared_ptr<ASTExpr> lhs)
 		retVal->setRHS(rhs);
 		
 		// PA2: Finalize op
+		if(!retVal->finalizeOp()) {
+
+			std::string err("Cannot perform op between type ");
+			err += getTypeText(lhs->getType());
+			err += " and ";
+			err += getTypeText(rhs->getType());
+			reportSemantError(err, col);
+		}
+
 		
 		// See comment in parseTermPrime if you're confused by this
 		shared_ptr<ASTLogicalOr> exprPrime = parseExprPrime(retVal);
@@ -111,6 +120,7 @@ shared_ptr<ASTLogicalAnd> Parser::parseAndTermPrime(shared_ptr<ASTExpr> lhs)
 	// PA1: Implement
 	if (mCurrToken == Token::And)
 	{
+		int col = mColNumber;
 		retVal = make_shared<ASTLogicalAnd>();
 
 		consumeToken();
@@ -122,6 +132,14 @@ shared_ptr<ASTLogicalAnd> Parser::parseAndTermPrime(shared_ptr<ASTExpr> lhs)
 		if (!rhs)
 		{
 			throw OperandMissing(Token::And);
+		}
+
+		if(!retVal->finalizeOp()) {
+			std::string err("Cannot perform op between type ");
+			err += getTypeText(lhs->getType());
+			err += " and ";
+			err += getTypeText(rhs->getType());
+			reportSemantError(err, col);
 		}
 		
 
@@ -156,6 +174,7 @@ shared_ptr<ASTBinaryCmpOp> Parser::parseRelExprPrime(shared_ptr<ASTExpr> lhs)
 	
 	if (peekIsOneOf({Token::EqualTo, Token::NotEqual, Token::GreaterThan, Token::LessThan}))
 	{
+		int col = mColNumber;
 		retVal = make_shared<ASTBinaryCmpOp>(mCurrToken);
 
 		auto op = peekToken();
@@ -169,6 +188,14 @@ shared_ptr<ASTBinaryCmpOp> Parser::parseRelExprPrime(shared_ptr<ASTExpr> lhs)
 		if (!rhs)
 		{
 			throw OperandMissing(op);
+		}
+
+		if(!retVal->finalizeOp()) {
+			std::string err("Cannot perform op between type ");
+			err += getTypeText(lhs->getType());
+			err += " and ";
+			err += getTypeText(rhs->getType());
+			reportSemantError(err, col);
 		}
 
 		while (auto r = parseRelExprPrime(retVal))
@@ -208,6 +235,7 @@ shared_ptr<ASTBinaryMathOp> Parser::parseNumExprPrime(shared_ptr<ASTExpr> lhs)
 	// PA1: Implement
 	if (peekIsOneOf({Token::Plus, Token::Minus})) {
 
+		int col = mColNumber;
 		auto op = peekToken();
 		retVal = make_shared<ASTBinaryMathOp>(mCurrToken);
 
@@ -220,6 +248,14 @@ shared_ptr<ASTBinaryMathOp> Parser::parseNumExprPrime(shared_ptr<ASTExpr> lhs)
 		if (!rhs)
 		{
 			throw OperandMissing(op);
+		}
+
+		if(!retVal->finalizeOp()) {
+			std::string err("Cannot perform op between type ");
+			err += getTypeText(lhs->getType());
+			err += " and ";
+			err += getTypeText(rhs->getType());
+			reportSemantError(err, col);
 		}
 
 		while (auto r = parseNumExprPrime(retVal))
@@ -257,18 +293,29 @@ shared_ptr<ASTBinaryMathOp> Parser::parseTermPrime(shared_ptr<ASTExpr> lhs)
 
 	if (peekIsOneOf({Token::Mult, Token::Div, Token::Mod}))
 	{
+		auto col = mColNumber;
+
 		auto op = peekToken();
 		retVal = make_shared<ASTBinaryMathOp>(mCurrToken);
 
 		consumeToken();
-		auto rhs = parseValue();
 
+		auto rhs = parseValue();
 		retVal->setLHS(lhs);
 		retVal->setRHS(rhs);
 
 		if (!rhs)
 		{
 			throw OperandMissing(op);
+		}
+
+		if(!retVal->finalizeOp())
+		{
+			std::string err("Cannot perform op between type ");
+			err += getTypeText(lhs->getType());
+			err += " and ";
+			err += getTypeText(rhs->getType());
+			reportSemantError(err, col);
 		}
 
 		while (auto r = parseTermPrime(retVal))
@@ -639,17 +686,13 @@ shared_ptr<ASTExpr> Parser::parseIncFactor()
 	if (mCurrToken == Token::Inc)
 	{
 		consumeToken();
-		auto name = getTokenTxt();
-		auto id = mSymbols.getIdentifier(name);
-		if (!id)
-		{
-			id = mSymbols.createIdentifier(name);
-		}
-	
-		retVal = make_shared<ASTIncExpr>(*id);
+
+		auto ident = getVariable(getTokenTxt());
+		retVal = make_shared<ASTIncExpr>(*ident);
 		consumeToken();
 	}
 	
+	retVal = charToInt(retVal);
 	
 	return retVal;
 }
@@ -664,16 +707,12 @@ shared_ptr<ASTExpr> Parser::parseDecFactor()
 	if (mCurrToken == Token::Dec)
 	{
 		consumeToken();
-		auto name = getTokenTxt();
-		auto id = mSymbols.getIdentifier(name);
-		if (!id)
-		{
-			id = mSymbols.createIdentifier(name);
-		}
-	
-		retVal = make_shared<ASTDecExpr>(*id);
+		auto ident = getVariable(getTokenTxt());
+		retVal = make_shared<ASTDecExpr>(*ident);
 		consumeToken();
 	}
+
+	retVal = charToInt(retVal);
 	
 	return retVal;
 }
@@ -694,24 +733,21 @@ shared_ptr<ASTExpr> Parser::parseAddrOfArrayFactor()
 			throw ParseExceptMsg("& must be followed by an identifier.");
 		}
 
-		auto name = getTokenTxt();
+		Identifier* ident = getVariable(getTokenTxt());
 
 		consumeToken();
 		matchToken(Token::LBracket);
+
 		auto expr = parseExpr();
 		if (!expr)
 		{
 			throw ParseExceptMsg("Missing required subscript expression.");
 		}
-		
+
 		matchToken(Token::RBracket);
-		auto id = mSymbols.getIdentifier(name);
-		if (!id)
-		{
-			id = mSymbols.createIdentifier(name);
-		}
+
 		
-		auto sub = make_shared<ASTArraySub>(*id, expr);
+		auto sub = make_shared<ASTArraySub>(*ident, expr);
 		retVal = make_shared<ASTAddrOfArray>(sub);
 	}
 	

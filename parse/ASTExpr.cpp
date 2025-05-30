@@ -27,29 +27,34 @@ using namespace uscc::parse;
 bool ASTLogicalAnd::finalizeOp() noexcept
 {
 	// PA2: Implement
-	
-	return true;
+	mType = Type::Int;
+
+	return mLHS->getType() == Type::Int && mRHS->getType() == Type::Int;
 }
 
 bool ASTLogicalOr::finalizeOp() noexcept
 {
 	// PA2: Implement
-	
-	return true;
+	mType = Type::Int;
+
+	return mLHS->getType() == Type::Int && mRHS->getType() == Type::Int;
 }
 
 bool ASTBinaryCmpOp::finalizeOp() noexcept
 {
 	// PA2: Implement
-	
-	return true;
+	mType = Type::Int;
+
+	return mLHS->getType() == Type::Int && mRHS->getType() == Type::Int;
 }
 
 bool ASTBinaryMathOp::finalizeOp() noexcept
 {
 	// PA2: Implement
 	
-	return true;
+	mType = Type::Int;
+
+	return mLHS->getType() == Type::Int && mRHS->getType() == Type::Int;
 }
 
 ASTConstantExpr::ASTConstantExpr(const std::string& constStr)

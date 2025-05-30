@@ -6,7 +6,7 @@
 			"type": "lldb",
 			"request": "launch",
 			"program": "${command:cmake.launchTargetPath}",
-			"args": ["-a", "parse06e.usc"],
+			"args": ["-a", "-l", "semant09e.usc"],
 			"terminal": "integrated",
 			"cwd": "${workspaceFolder}/tests"
 		}
