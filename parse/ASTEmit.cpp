@@ -32,6 +32,7 @@
 #include <vector>
 
 using namespace uscc::parse;
+using namespace uscc::scan;
 using namespace llvm;
 
 #define AST_EMIT(a) llvm::Value* a::emitIR(CodeContext& ctx) noexcept
@@ -257,6 +258,8 @@ AST_EMIT(ASTLogicalAnd)
 		zextVal = ConstantInt::getFalse(ctx.mGlobal);
 	}
 	
+	// return zextVal;
+
 	return build.CreateZExt(zextVal, llvm::Type::getInt32Ty(ctx.mGlobal));
 }
 
@@ -331,6 +334,8 @@ AST_EMIT(ASTLogicalOr)
 	{
 		zextVal = ConstantInt::getTrue(ctx.mGlobal);
 	}
+
+	// return zextVal;
 	
 	return build.CreateZExt(zextVal, llvm::Type::getInt32Ty(ctx.mGlobal));
 }
@@ -341,6 +346,35 @@ AST_EMIT(ASTBinaryCmpOp)
 	
 	// PA3: Implement
 	
+	IRBuilder<> build(ctx.mBlock);
+
+	llvm::Value *lhs = mLHS->emitIR(ctx);
+	llvm::Value *rhs = mRHS->emitIR(ctx);
+
+	switch (mOp)
+	{
+	case Token::GreaterThan:
+		retVal = build.CreateICmpSGT(lhs, rhs);
+		break;
+	case Token::EqualTo:
+		retVal = build.CreateICmpEQ(lhs, rhs);
+		break;
+
+	case Token::NotEqual:
+		retVal = build.CreateICmpNE(lhs, rhs);
+		break;
+	case Token::LessThan:
+		retVal = build.CreateICmpSLT(lhs, rhs);
+		break;
+	default:
+		break;
+	}
+
+	if (retVal)
+	{
+		retVal = build.CreateZExt(retVal, llvm::Type::getInt32Ty(ctx.mGlobal));
+	}
+	
 	return retVal;
 }
 
@@ -349,7 +383,35 @@ AST_EMIT(ASTBinaryMathOp)
 	Value* retVal = nullptr;
 	
 	// PA3: Implement
-	
+
+	IRBuilder<> build(ctx.mBlock);
+
+	llvm::Value *lhs = mLHS->emitIR(ctx);
+	llvm::Value *rhs = mRHS->emitIR(ctx);
+
+	switch (mOp)
+	{
+	case Token::Plus:
+		retVal = build.CreateAdd(lhs, rhs);
+		break;
+	case Token::Minus:
+		retVal = build.CreateSub(lhs, rhs);
+		break;
+
+	case Token::Div:
+		retVal = build.CreateSDiv(lhs, rhs);
+		break;
+	case Token::Mult:
+		retVal = build.CreateMul(lhs, rhs);
+		break;
+
+	case Token::Mod:
+		retVal = build.CreateSRem(lhs, rhs);
+		break;
+	default:
+		break;
+	}
+
 	return retVal;
 }
 
@@ -359,6 +421,14 @@ AST_EMIT(ASTNotExpr)
 	Value* retVal = nullptr;
 	
 	// PA3: Implement
+
+	llvm::Value *value = mExpr->emitIR(ctx);
+
+	IRBuilder<> build(ctx.mBlock);
+
+	retVal = build.CreateICmpEQ(value, ctx.mZero);
+
+	retVal = build.CreateZExt(retVal, llvm::Type::getInt32Ty(ctx.mGlobal));
 	
 	return retVal;
 }
@@ -369,6 +439,18 @@ AST_EMIT(ASTConstantExpr)
 	Value* retVal = nullptr;
 	
 	// PA3: Implement
+
+	if (mType == Type::Int)
+	{
+		retVal = ConstantInt::get(llvm::Type::getInt32Ty(ctx.mGlobal), getValue());
+	} 
+	else if (mType == Type::Char) {
+		retVal = ConstantInt::get(llvm::Type::getInt8Ty(ctx.mGlobal), getValue());
+	}
+	else 
+	{
+
+	}
 	
 	return retVal;
 }
@@ -453,6 +535,26 @@ AST_EMIT(ASTIncExpr)
 	
 	// PA3: Implement
 	
+	IRBuilder build(ctx.mBlock);
+
+	llvm::Value *lhs = mIdent.readFrom(ctx);
+
+	// lhs->getType()
+
+	// build.getin
+	llvm::Value *rhs = nullptr;
+
+	if (lhs->getType()->isIntegerTy(8))
+	{
+		rhs = build.getInt8(1);
+	} else 
+	{
+ 		rhs = build.getInt32(1);
+	}
+
+	retVal = build.CreateAdd(lhs, rhs, "inc");
+	mIdent.writeTo(ctx, retVal);
+	
 	return retVal;
 }
 
@@ -461,7 +563,23 @@ AST_EMIT(ASTDecExpr)
 	Value* retVal = nullptr;
 	
 	// PA3: Implement
-	
+
+	IRBuilder build(ctx.mBlock);
+
+	llvm::Value *lhs = mIdent.readFrom(ctx);
+	llvm::Value *rhs = nullptr;
+
+	if (lhs->getType()->isIntegerTy(8))
+	{
+		rhs = build.getInt8(1);
+	} else 
+	{
+ 		rhs = build.getInt32(1);
+	}
+
+	retVal = build.CreateSub(lhs, rhs, "dec");
+	mIdent.writeTo(ctx, retVal);
+
 	return retVal;
 }
 
@@ -524,7 +642,13 @@ AST_EMIT(ASTDecl)
 AST_EMIT(ASTCompoundStmt)
 {
 	// PA3: Implement
-	
+	for(auto decl: mDecls) {
+		decl->emitIR(ctx);
+	}
+
+	for (auto stmt: mStmts) {
+		stmt->emitIR(ctx);
+	}
 	return nullptr;
 }
 
@@ -534,6 +658,8 @@ AST_EMIT(ASTAssignStmt)
 	// assignments to happen later for full arrays
 	
 	// PA3: Implement
+	llvm::Value *value = mExpr->emitIR(ctx);
+	mIdent.writeTo(ctx, value);
 	
 	return nullptr;
 }
@@ -557,7 +683,41 @@ AST_EMIT(ASTAssignArrayStmt)
 AST_EMIT(ASTIfStmt)
 {
 	// PA3: Implement
+
+	IRBuilder<> build(ctx.mBlock);
+	llvm::Value *cond = mExpr->emitIR(ctx);
+
+	BasicBlock *thenBB = BasicBlock::Create(ctx.mGlobal, "if.then", ctx.mFunc);
+	BasicBlock *elseBB = nullptr;
+	if (mElseStmt)
+	{
+		elseBB = BasicBlock::Create(ctx.mGlobal, "if.else", ctx.mFunc);
+	}
+	BasicBlock *endBB = BasicBlock::Create(ctx.mGlobal, "if.end", ctx.mFunc);
+
+
+	build.SetInsertPoint(ctx.mBlock);
+	llvm::Value *condValue = build.CreateICmpNE(cond, ctx.mZero, "tobool");
+	build.CreateCondBr(condValue, thenBB, mElseStmt != nullptr ? elseBB : endBB);
+
+	ctx.mBlock = thenBB;
+	build.SetInsertPoint(ctx.mBlock);
+	mThenStmt->emitIR(ctx);
+
+	build.SetInsertPoint(ctx.mBlock);
+	build.CreateBr(endBB);
+
+	if (mElseStmt)
+	{
+		ctx.mBlock = elseBB;
+		build.SetInsertPoint(ctx.mBlock);
+		mElseStmt->emitIR(ctx);
+
+		build.SetInsertPoint(ctx.mBlock);
+		build.CreateBr(endBB);
+	}
 	
+	ctx.mBlock = endBB;
 	return nullptr;
 }
 
@@ -565,21 +725,67 @@ AST_EMIT(ASTWhileStmt)
 {
 	// PA3: Implement
 	
+	BasicBlock *cond = BasicBlock::Create(ctx.mGlobal, "while.cond", ctx.mFunc);
+	BasicBlock *body = BasicBlock::Create(ctx.mGlobal, "while.body", ctx.mFunc);
+	BasicBlock *end = BasicBlock::Create(ctx.mGlobal, "while.end", ctx.mFunc);
+
+	IRBuilder<> build(ctx.mBlock);
+	// entry -> cond
+	build.CreateBr(cond);
+
+	// cond
+	ctx.mBlock = cond;
+	build.SetInsertPoint(ctx.mBlock);
+	llvm::Value *value = mExpr->emitIR(ctx);
+
+	build.SetInsertPoint(ctx.mBlock);
+	llvm::Value *condValue = build.CreateICmpNE(value, ctx.mZero, "tobool");
+	build.CreateCondBr(condValue, body, end);
+
+	// body
+	ctx.mBlock = body;
+	build.SetInsertPoint(ctx.mBlock);
+	mLoopStmt->emitIR(ctx);
+
+	// body -> cond
+	// 循环嵌套循环，递归时，br需要加到上一次的end bb中 
+	build.SetInsertPoint(ctx.mBlock);
+	// IRBuilder toCond(ctx.mBlock);
+	build.CreateBr(cond);
+
+	ctx.mBlock = end;
+
 	return nullptr;
 }
 
 AST_EMIT(ASTReturnStmt)
 {
 	// PA3: Implement
+
+	// llvm::ReturnInst 
+
+	ReturnInst *ret = nullptr;
+
+	IRBuilder<> build(ctx.mBlock);
+
+	if (mExpr)
+	{
+		llvm::Value *value = mExpr->emitIR(ctx);
+		ret = build.CreateRet(value);
+	}
+	else 
+	{
+		ret = build.CreateRetVoid();
+	}
 	
-	return nullptr;
+	return ret;
 }
 
 AST_EMIT(ASTExprStmt)
 {
 	// PA3: Implement
 	// Just emit the expression, don't care about the value
-	return nullptr;
+	return mExpr->emitIR(ctx);
 }
 
 AST_EMIT(ASTNullStmt)

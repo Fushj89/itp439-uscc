@@ -92,6 +92,8 @@ llvm::Value* Identifier::readFrom(CodeContext& ctx) noexcept
 	else
 	{
 		// PA3: Load from the memory address of this identifier
+		llvm::IRBuilder<> build(ctx.mBlock);
+		retVal = build.CreateLoad(llvmType(true), getAddress(), getName());
 	}
 	return retVal;
 }
@@ -108,6 +110,8 @@ void Identifier::writeTo(CodeContext& ctx, llvm::Value* value) noexcept
 	else
 	{
 		// PA3: Write to memory address of this identifier
+		llvm::IRBuilder<> build(ctx.mBlock);
+		build.CreateStore(value, getAddress());
 	}
 }
 
@@ -316,6 +320,19 @@ void SymbolTable::ScopeTable::emitIR(CodeContext& ctx)
 			// and save the address.
 			// (Make sure you check for function arguments, which
 			// will already have a value which we needs to be copied)
+			
+		
+			type = ident->llvmType(true);
+
+			decl = build.CreateAlloca(type, nullptr, name);
+
+			if (ident->getAddress())
+			{
+				llvm::IRBuilder<> build(ctx.mBlock);
+				build.CreateStore(ident->getAddress(), decl);
+			}
+
+			ident->setAddress(decl);
 		}
 	}
 	
