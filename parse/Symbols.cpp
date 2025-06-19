@@ -83,36 +83,40 @@ llvm::Value* Identifier::readFrom(CodeContext& ctx) noexcept
 {
 	// PA4: Rewrite this entire function
 
-	llvm::Value* retVal = nullptr;
-	// Special case for arrays local to this function
-	if (isArray() && getArrayCount() != -1)
-	{
-		retVal = getAddress();
-	}
-	else
-	{
-		// PA3: Load from the memory address of this identifier
-		llvm::IRBuilder<> build(ctx.mBlock);
-		retVal = build.CreateLoad(llvmType(true), getAddress(), getName());
-	}
-	return retVal;
+	return ctx.mSSA.readVariable(this, ctx.mBlock);
+
+	// llvm::Value* retVal = nullptr;
+	// // Special case for arrays local to this function
+	// if (isArray() && getArrayCount() != -1)
+	// {
+	// 	retVal = getAddress();
+	// }
+	// else
+	// {
+	// 	// PA3: Load from the memory address of this identifier
+	// 	llvm::IRBuilder<> build(ctx.mBlock);
+	// 	retVal = build.CreateLoad(llvmType(true), getAddress(), getName());
+	// }
+	// return retVal;
 }
 
 void Identifier::writeTo(CodeContext& ctx, llvm::Value* value) noexcept
 {
 	// PA4: Rewrite this entire function
 
-	// Special case for arrays local to this function
-	if (isArray() && getArrayCount() != -1)
-	{
-		setAddress(value);
-	}
-	else
-	{
-		// PA3: Write to memory address of this identifier
-		llvm::IRBuilder<> build(ctx.mBlock);
-		build.CreateStore(value, getAddress());
-	}
+	ctx.mSSA.writeVariable(this, ctx.mBlock, value);
+
+	// // Special case for arrays local to this function
+	// if (isArray() && getArrayCount() != -1)
+	// {
+	// 	setAddress(value);
+	// }
+	// else
+	// {
+	// 	// PA3: Write to memory address of this identifier
+	// 	llvm::IRBuilder<> build(ctx.mBlock);
+	// 	build.CreateStore(value, getAddress());
+	// }
 }
 
 SymbolTable::SymbolTable() noexcept
@@ -312,6 +316,8 @@ void SymbolTable::ScopeTable::emitIR(CodeContext& ctx)
 			// Now set the "value" of this in the SSA builder to decl
 			ident->writeTo(ctx, decl);
 		}
+
+		/*
 		else
 		{
 			// PA4: Remove this else case
@@ -334,6 +340,7 @@ void SymbolTable::ScopeTable::emitIR(CodeContext& ctx)
 
 			ident->setAddress(decl);
 		}
+		*/
 	}
 	
 	// Now emit all the variables in the child scope tables

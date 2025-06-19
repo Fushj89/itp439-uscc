@@ -136,10 +136,10 @@ AST_EMIT(ASTFunction)
 			// (Technically, iter actually has the value of the
 			// arg, not its address...but we will use the address
 			// member for this value)
-			argIdent.setAddress(iter);
+			// argIdent.setAddress(iter);
 			
 			// PA4: Write to this identifier
-			// argIdent.writeTo(ctx, iter);
+			argIdent.writeTo(ctx, iter);
 			
 			++i;
 			++iter;
@@ -688,13 +688,15 @@ AST_EMIT(ASTIfStmt)
 	llvm::Value *cond = mExpr->emitIR(ctx);
 
 	BasicBlock *thenBB = BasicBlock::Create(ctx.mGlobal, "if.then", ctx.mFunc);
+	ctx.mSSA.addBlock(thenBB, true);
 	BasicBlock *elseBB = nullptr;
 	if (mElseStmt)
 	{
 		elseBB = BasicBlock::Create(ctx.mGlobal, "if.else", ctx.mFunc);
+		ctx.mSSA.addBlock(elseBB, true);
 	}
 	BasicBlock *endBB = BasicBlock::Create(ctx.mGlobal, "if.end", ctx.mFunc);
-
+	ctx.mSSA.addBlock(endBB);
 
 	build.SetInsertPoint(ctx.mBlock);
 	llvm::Value *condValue = build.CreateICmpNE(cond, ctx.mZero, "tobool");
@@ -718,6 +720,7 @@ AST_EMIT(ASTIfStmt)
 	}
 	
 	ctx.mBlock = endBB;
+	ctx.mSSA.sealBlock(endBB);
 	return nullptr;
 }
 
@@ -726,8 +729,13 @@ AST_EMIT(ASTWhileStmt)
 	// PA3: Implement
 	
 	BasicBlock *cond = BasicBlock::Create(ctx.mGlobal, "while.cond", ctx.mFunc);
+	ctx.mSSA.addBlock(cond);
+
 	BasicBlock *body = BasicBlock::Create(ctx.mGlobal, "while.body", ctx.mFunc);
+	ctx.mSSA.addBlock(body, true);
+
 	BasicBlock *end = BasicBlock::Create(ctx.mGlobal, "while.end", ctx.mFunc);
+	ctx.mSSA.addBlock(end);
 
 	IRBuilder<> build(ctx.mBlock);
 	// entry -> cond
@@ -743,9 +751,11 @@ AST_EMIT(ASTWhileStmt)
 	build.CreateCondBr(condValue, body, end);
 
 	// body
+
 	ctx.mBlock = body;
 	build.SetInsertPoint(ctx.mBlock);
 	mLoopStmt->emitIR(ctx);
+
 
 	// body -> cond
 	// 循环嵌套循环，递归时，br需要加到上一次的end bb中 
@@ -753,7 +763,11 @@ AST_EMIT(ASTWhileStmt)
 	// IRBuilder toCond(ctx.mBlock);
 	build.CreateBr(cond);
 
+	// ctx.mSSA.sealBlock(body);
+	ctx.mSSA.sealBlock(cond);
+
 	ctx.mBlock = end;
+	ctx.mSSA.sealBlock(end);
 
 	return nullptr;
 }

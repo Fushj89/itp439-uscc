@@ -76,6 +76,9 @@
         "*.def": "cpp",
         "__verbose_abort": "cpp",
         "execution": "cpp",
-        "print": "cpp"
-    }
+        "print": "cpp",
+        "charconv": "cpp",
+        "forward_list": "cpp"
+    },
+    "C_Cpp.errorSquiggles": "disabled"
 }
