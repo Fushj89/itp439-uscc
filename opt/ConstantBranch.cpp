@@ -32,8 +32,51 @@ namespace opt
 bool ConstantBranch::runOnFunction(Function& F)
 {
 	bool changed = false;
+
+	std::set<BranchInst *> removed;
+	for (BasicBlock& block : F) {
+		for (Instruction& inst : block) {
+			if (auto br = dyn_cast<BranchInst>(&inst))
+			{
+				if (br->isConditional() && dyn_cast<ConstantInt>(br->getCondition()))
+				{
+					removed.insert(br);
+				}
+			}
+		}
+	}
 	
-	// PA5: Implement
+	if (removed.size() > 0)
+	{
+		changed = true;
+
+		for (auto br : removed) {
+
+			ConstantInt *c = dyn_cast<ConstantInt>(br->getCondition());
+
+			BranchInst *newBr = nullptr;
+			if (c->getValue().isZero())
+			{
+				BranchInst *newBr = BranchInst::Create(br->getSuccessor(1));
+				newBr->insertBefore(br);
+
+				BasicBlock *bb = br->getSuccessor(0);
+				bb->removePredecessor(br->getParent());
+
+			}
+			else
+			{
+				BranchInst *newBr = BranchInst::Create(br->getSuccessor(0));
+				newBr->insertBefore(br);
+
+				BasicBlock *bb = br->getSuccessor(1);
+				bb->removePredecessor(br->getParent());
+			}
+
+			br->eraseFromParent();
+		}
+	}
+	
 	
 	return changed;
 }
@@ -41,6 +84,7 @@ bool ConstantBranch::runOnFunction(Function& F)
 void ConstantBranch::getAnalysisUsage(AnalysisUsage& Info) const
 {
 	// PA5: Implement
+	Info.addRequired<ConstantOps>();
 }
 	
 } // opt

@@ -32,14 +32,46 @@ bool DeadBlocks::runOnFunction(Function& F)
 {
 	bool changed = false;
 
-	// PA5: Implement
+	df_iterator_default_set<BasicBlock*> visitedSet;
+
+	auto iter = df_ext_begin(&F.front(), visitedSet);
+	auto endIter = df_ext_end(&F.front(), visitedSet);
+
+	while (iter != endIter)
+	{
+		iter++;
+	}
 	
+
+	std::set<BasicBlock *> removed;
+
+	for (BasicBlock &block : F) {
+		if (!visitedSet.contains(&block))
+		{
+			removed.insert(&block);
+		}
+	}
+
+	for (BasicBlock *block : removed) {
+
+		auto iter = succ_begin(block);
+		auto end = succ_end(block);
+		while (iter != end)
+		{
+			iter->removePredecessor(block);
+			iter++;
+		}
+		block->eraseFromParent();
+	}
+
+
 	return changed;
 }
 	
 void DeadBlocks::getAnalysisUsage(AnalysisUsage& Info) const
 {
 	// PA5: Implement
+	Info.addRequired<ConstantBranch>();
 }
 
 } // opt

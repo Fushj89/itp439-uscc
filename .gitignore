@@ -23,3 +23,4 @@ scan/FlexLexer.cpp
 .vs/
 build/
 Test.md
+.vscode/

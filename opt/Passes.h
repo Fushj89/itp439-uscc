@@ -86,6 +86,14 @@ struct LICM : public LoopPass
 
 	// PA5: Add any needed member functions
 
+	bool isSafeToHoistInstr(llvm::Instruction *instr);
+
+	void hoistInstr(llvm::Instruction *instr);
+
+	void hoistPreOrder();
+
+	void hoistPreOrder(llvm::DomTreeNode* node);
+
 	// Data regarding the current loop
 	llvm::Loop* mCurrLoop;
 
